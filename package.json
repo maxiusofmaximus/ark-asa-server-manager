@@ -1,6 +1,7 @@
 {
   "name": "ark-asa-config",
-  "version": "2.1.0",
+  "version": "2.2.0",
+  "packageManager": "pnpm@12.25.1",
   "type": "module",
   "scripts": {
     "tauri": "tauri",

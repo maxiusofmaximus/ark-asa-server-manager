@@ -1,3 +1,4 @@
+import '../styles/options.css'
 import { useState, useRef } from 'react'
 import { useConfigStore, type ConfigStore } from '../stores/configStore'
 import { useShallow } from 'zustand/react/shallow'
@@ -86,10 +87,10 @@ export default function OptionsModal({
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className={`ark-panel rounded-xl w-full max-h-[90vh] flex flex-col transition-all ${(tab === 'config' || tab === 'mods') ? 'max-w-4xl' : 'max-w-2xl'}`}
+        role="dialog" aria-modal="true" aria-label={tk('options_title', 'Options')} className="ark-panel rounded-xl flex flex-col options-sheet"
         style={{ border: '1px solid rgba(0,200,255,0.3)', boxShadow: '0 0 40px rgba(0,200,255,0.1)' }}
       >
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-ark-cyan/20 flex-shrink-0">
+        <div className="options-title flex items-center justify-between px-6 py-3 border-b border-ark-cyan/20 flex-shrink-0">
           <span className="text-ark-cyan font-bold tracking-widest text-sm uppercase">{tk('options_title', '⚙ Options')}</span>
           <button
             onClick={onClose}
@@ -100,7 +101,7 @@ export default function OptionsModal({
         </div>
 
         <div
-          className="flex flex-wrap border-b border-ark-cyan/20 flex-shrink-0"
+          className="flex border-b border-ark-cyan/20 flex-shrink-0"
           role="tablist"
           aria-label={tk('options_title', 'Options')}
         >
@@ -108,11 +109,11 @@ export default function OptionsModal({
             <button
               key={t}
               onClick={() => setTab(t)}
-              className="shrink-0 whitespace-nowrap px-5 py-3 text-xs font-bold tracking-widest uppercase transition-colors"
+              className="whitespace-nowrap px-3 py-2 text-xs font-bold tracking-widest uppercase transition-colors"
               role="tab"
               aria-selected={tab === t}
               style={{
-                color: tab === t ? 'rgba(0,200,255,0.9)' : 'rgba(0,200,255,0.35)',
+                color: tab === t ? 'rgba(0,200,255,0.9)' : 'rgba(153,218,242,0.85)',
                 borderBottom: tab === t ? '2px solid rgba(0,200,255,0.8)' : '2px solid transparent',
               }}
             >
@@ -129,7 +130,7 @@ export default function OptionsModal({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div key={tab} data-tab={tab} className="flex-1 options-body">
           {tab === 'general' && <GeneralTab />}
           {tab === 'backup' && <BackupTab actions={backupActions} />}
           {tab === 'config' && (
@@ -158,7 +159,7 @@ export default function OptionsModal({
             />
           )}
           {tab === 'actions' && (
-            <div className="space-y-3">
+            <div className="action-grid">
               {onReset && (
                 <button
                   onClick={() => { onReset(); onClose() }}
@@ -195,7 +196,7 @@ export default function OptionsModal({
               )}
               {onToggleLogs && (
                 <button
-                  onClick={onToggleLogs}
+                  onClick={() => { onToggleLogs(); onClose() }}
                   className="w-full text-left rounded-md px-4 py-3 transition-colors"
                   style={{
                     background: isLogsOpen ? 'rgba(74,222,128,0.06)' : 'rgba(255,255,255,0.03)',
@@ -212,7 +213,7 @@ export default function OptionsModal({
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-ark-cyan/20 flex justify-end flex-shrink-0">
+        <div className="px-6 py-2 border-t border-ark-cyan/20 flex justify-end flex-shrink-0">
           <button onClick={onClose} className="ark-action-btn px-6 py-2 text-xs tracking-widest">
             {tk('close', 'CLOSE')}
           </button>

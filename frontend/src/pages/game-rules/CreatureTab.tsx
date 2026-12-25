@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import SettingRow from '../../components/SettingRow'
-import SettingsPanel from '../../components/SettingsPanel'
 import { useConfigUpdate } from '../../hooks/useConfigUpdate'
 import type { ServerConfig } from '../../types'
 
@@ -8,7 +7,7 @@ interface CreatureTabProps {
   config: ServerConfig
 }
 
-export default function CreatureTab({ config }: CreatureTabProps) {
+export default function useCreatureTab({ config }: CreatureTabProps) {
   const updateMult = useConfigUpdate('multipliers')
   const updateGameplay = useConfigUpdate('gameplay')
   const updateAdvanced = useConfigUpdate('advanced')
@@ -73,19 +72,15 @@ export default function CreatureTab({ config }: CreatureTabProps) {
     [config.gameplay, config.multipliers, config.advanced, updateMult, updateGameplay, updateAdvanced]
   )
 
-  return (
-    <SettingsPanel title="CREATURE SETTINGS">
-      {settings.map((setting, i) => (
-        <SettingRow
-          key={i}
-          label={setting.label}
-          value={setting.value}
-          type={setting.type}
-          onChange={setting.onChange}
-          step={setting.step}
-          testId={`creature-${setting.label.toLowerCase().replace(/ /g, '-')}`}
-        />
-      ))}
-    </SettingsPanel>
-  )
+  return settings.map((setting, i) => (
+    <SettingRow
+      key={i}
+      label={setting.label}
+      value={setting.value}
+      type={setting.type}
+      onChange={setting.onChange}
+      step={setting.step}
+      testId={`creature-${setting.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

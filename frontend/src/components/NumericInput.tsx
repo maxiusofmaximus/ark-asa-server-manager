@@ -22,11 +22,11 @@ export default function NumericInput({
 
   const handleBlur = () => {
     const num = parseFloat(tempValue)
-    if (!isNaN(num)) {
-      let finalValue = num
+    if (Number.isFinite(num)) {
+      let finalValue = step === 1 ? Math.round(num) : num
       if (min !== undefined && finalValue < min) finalValue = min
       if (max !== undefined && finalValue > max) finalValue = max
-      onChange(finalValue)
+      if (finalValue !== value) onChange(finalValue)
     }
     setIsEditing(false)
     setTempValue(value.toString())
@@ -41,8 +41,9 @@ export default function NumericInput({
         onChange={(e) => setTempValue(e.target.value)}
         onBlur={handleBlur}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') handleBlur()
+          if (e.key === 'Enter') e.currentTarget.blur()
           if (e.key === 'Escape') {
+            e.stopPropagation()
             setIsEditing(false)
             setTempValue(value.toString())
           }
@@ -57,11 +58,11 @@ export default function NumericInput({
   }
 
   return (
-    <div
-      onClick={() => !disabled && setIsEditing(true)}
+    <button type="button" disabled={disabled}
+      onClick={() => { setTempValue(String(value)); setIsEditing(true) }}
       className={`text-right text-ark-cyan cursor-pointer ${disabled ? 'opacity-50' : 'hover:text-ark-cyan/80'}`}
     >
-      {Number.isInteger(value) ? value.toString() : value.toFixed(2)}
-    </div>
+      {Number.isInteger(value) ? value.toString() : String(value)}
+    </button>
   )
 }

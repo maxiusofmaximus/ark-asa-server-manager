@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import SettingRow from '../../components/SettingRow'
-import SettingsPanel from '../../components/SettingsPanel'
 import { useConfigUpdate } from '../../hooks/useConfigUpdate'
 import type { ServerConfig } from '../../types'
 
@@ -8,7 +7,7 @@ interface RulesTabProps {
   config: ServerConfig
 }
 
-export default function RulesTab({ config }: RulesTabProps) {
+export default function useRulesTab({ config }: RulesTabProps) {
   const updateGameplay = useConfigUpdate('gameplay')
 
   const settings = useMemo(
@@ -65,18 +64,14 @@ export default function RulesTab({ config }: RulesTabProps) {
     [config.gameplay, updateGameplay]
   )
 
-  return (
-    <SettingsPanel title="SERVER RULES">
-      {settings.map((setting, i) => (
-        <SettingRow
-          key={i}
-          label={setting.label}
-          value={setting.value}
-          type={setting.type}
-          onChange={setting.onChange}
-          testId={`rules-${setting.label.toLowerCase().replace(/ /g, '-')}`}
-        />
-      ))}
-    </SettingsPanel>
-  )
+  return settings.map((setting, i) => (
+    <SettingRow
+      key={i}
+      label={setting.label}
+      value={setting.value}
+      type={setting.type}
+      onChange={setting.onChange}
+      testId={`rules-${setting.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

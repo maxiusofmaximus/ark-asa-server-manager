@@ -1,4 +1,4 @@
-# 🔧 Solución de Problemas - ARK ASA Configuration Manager
+# 🔧 Solución de Problemas - ARK ASA Server Manager
 
 > **Guía paso a paso para arreglar los problemas más comunes**
 
@@ -29,7 +29,7 @@
 
 **Paso 1: ¿Está instalada?**
 1. Ve a `C:\Program Files\`
-2. Busca carpeta `ARK ASA Config Manager` o similar
+2. Busca carpeta `ARK ASA Server Manager` o similar
 3. Si no existe, descarga el instalador `.exe` de GitHub Releases
 4. Ejecuta el instalador nuevamente
 
@@ -50,7 +50,7 @@
 
 **Paso 4: Desinstala y reinstala**
 1. Panel de Control → Programas → Desinstalar un programa
-2. Busca "ARK ASA Config Manager"
+2. Busca "ARK ASA Server Manager"
 3. Haz clic derecho → Desinstalar
 4. Espera a que termine
 5. Descarga el instalador `.exe` nuevamente
@@ -579,7 +579,7 @@ La app necesita leer esos archivos:
 
 Si tu problema no está aquí:
 
-1. Ve a **GitHub Issues:** https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/issues
+1. Ve a **GitHub Issues:** https://github.com/maxiusofmaximus/ark-asa-server-manager/issues
 2. Haz clic en "New Issue"
 3. Describe:
    - Qué intentaste hacer

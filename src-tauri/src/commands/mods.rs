@@ -28,20 +28,9 @@ static LOCAL_MODS_DB: LazyLock<Vec<CurseForgeMod>> = LazyLock::new(|| {
     serde_json::from_str(LOCAL_MODS_JSON).unwrap_or_default()
 });
 
-pub fn search_local_db(query: &str) -> Vec<CurseForgeMod> {
-    let q = query.to_lowercase();
-    LOCAL_MODS_DB.iter()
-        .filter(|m| {
-            m.name.to_lowercase().contains(&q)
-                || m.summary.to_lowercase().contains(&q)
-                || m.slug.to_lowercase().contains(&q)
-        })
-        .cloned()
-        .collect()
-}
-
-pub fn get_local_mod_by_id(mod_id: &str) -> Option<CurseForgeMod> {
-    LOCAL_MODS_DB.iter().find(|m| m.id == mod_id).cloned()
+fn local_mod(id: &str) -> Option<CurseForgeMod> {
+    // Ignore legacy records without game provenance.
+    LOCAL_MODS_DB.iter().find(|m| m.game_id == ARK_ASA_GAME_ID && m.id == id).cloned()
 }
 
 /// Look up the user's CurseForge API key, lifting the pre-GA-1 plaintext
@@ -132,15 +121,25 @@ pub async fn read_api_key(config_dir: &PathBuf) -> String {
 // Shared reqwest client — reuse across all CurseForge calls.
 // ─────────────────────────────────────────────────────────────────────────────
 
-pub(crate) static HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
+pub(crate) static HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .redirect(reqwest::redirect::Policy::none())
+        .build().expect("CurseForge HTTP client")
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-const ARK_ASA_GAME_ID:      u32 = 1_172_434;
-const CACHE_VALIDITY_SECS:  u64 = 3_600; // 1 hour
+const ARK_ASA_GAME_ID:      u32 = 83_374;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct CurseForgeMod {
+    #[serde(default)]
+    pub game_id: u32,
+    #[serde(default)]
+    pub live: bool,
+    #[serde(default)]
+    pub date_modified: Option<String>,
     pub id:             String,
     pub name:           String,
     pub summary:        String,
@@ -160,13 +159,6 @@ fn detect_client_only(categories: &[CfCategory]) -> bool {
     })
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-struct ModsCacheFile {
-    mods:        Vec<CurseForgeMod>,
-    cached_at:   u64,
-    total_count: u64,
-}
-
 // CurseForge API response types
 #[derive(serde::Deserialize)]
 struct CfResponse {
@@ -177,6 +169,9 @@ struct CfResponse {
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CfMod {
+    game_id: u32,
+    is_available: Option<bool>,
+    date_modified: Option<String>,
     id:             u64,
     name:           String,
     summary:        Option<String>,
@@ -213,10 +208,19 @@ struct CfLatestFile {
 #[serde(rename_all = "camelCase")]
 struct CfPagination { total_count: u64 }
 
+impl CfMod {
+    fn available(&self) -> bool {
+        self.game_id == ARK_ASA_GAME_ID && self.id > 0 && self.is_available != Some(false)
+    }
+}
+
 fn cf_mod_to_domain(m: CfMod) -> CurseForgeMod {
     let cats       = m.categories.unwrap_or_default();
     let client_only = detect_client_only(&cats);
     CurseForgeMod {
+        game_id: m.game_id,
+        live: true,
+        date_modified: m.date_modified,
         id:             m.id.to_string(),
         name:           m.name,
         summary:        m.summary.unwrap_or_default(),
@@ -275,20 +279,25 @@ pub async fn get_curseforge_mod_by_id(
 ) -> std::result::Result<Option<CurseForgeMod>, String> {
     let api_key = read_api_key(&get_config_dir(&app)?).await;
     if api_key.is_empty() {
-        return Ok(get_local_mod_by_id(&mod_id));
+        return Ok(local_mod(&mod_id));
     }
 
-    let url = format!("https://api.curseforge.com/v1/mods/{}", mod_id.trim());
+    lookup(&api_key, &mod_id).await
+}
+
+async fn lookup(api_key: &str, mod_id: &str) -> Result<Option<CurseForgeMod>, String> {
+    let id = mod_id.trim().parse::<u32>().map_err(|_| "ID de mod inválido")?;
+    let url = format!("https://api.curseforge.com/v1/mods/{id}");
     let resp = HTTP_CLIENT
         .get(&url)
-        .header("x-api-key", &api_key)
+        .header("x-api-key", api_key)
         .header("Accept", "application/json")
         .send()
         .await
         .map_err(|e| format!("Network error: {}", e))?;
 
     if resp.status().as_u16() == 404 {
-        return Ok(get_local_mod_by_id(&mod_id));
+        return Ok(None);
     }
     if !resp.status().is_success() {
         return Err(format!("CurseForge API error: {}", resp.status()));
@@ -298,6 +307,9 @@ pub async fn get_curseforge_mod_by_id(
     struct SingleModResp { data: CfMod }
 
     let body: SingleModResp = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    if body.data.id != u64::from(id) || !body.data.available() {
+        return Ok(None);
+    }
     Ok(Some(cf_mod_to_domain(body.data)))
 }
 
@@ -310,23 +322,14 @@ pub async fn check_mods_available(
     let api_key = read_api_key(&get_config_dir(&app)?).await;
     if api_key.is_empty() { return Ok(vec![]); }
 
-    let checks: Vec<_> = mod_ids.iter().map(|mod_id| {
-        let url = format!("https://api.curseforge.com/v1/mods/{}", mod_id.trim());
-        let key = api_key.clone();
-        let id = mod_id.clone();
-        async move {
-            let resp = HTTP_CLIENT
-                .get(&url)
-                .header("x-api-key", &key)
-                .header("Accept", "application/json")
-                .send()
-                .await;
-            if let Ok(r) = resp {
-                if r.status().as_u16() == 404 { Some(id) } else { None }
-            } else { None }
+    let mut unavailable = Vec::new();
+    for chunk in mod_ids.chunks(6) {
+        let results = futures::future::join_all(chunk.iter().map(|id| lookup(&api_key, id))).await;
+        for (id, result) in chunk.iter().zip(results) {
+            // Network failures do not prove that a project has been removed.
+            if matches!(result, Ok(None)) { unavailable.push(id.clone()); }
         }
-    }).collect();
-    let unavailable: Vec<String> = futures::future::join_all(checks).await.into_iter().flatten().collect();
+    }
     Ok(unavailable)
 }
 
@@ -356,6 +359,7 @@ pub async fn check_client_only_mods(
             if let Ok(r) = resp {
                 if r.status().is_success() {
                     if let Ok(body) = r.json::<SingleModResp>().await {
+                        if !body.data.available() || body.data.id.to_string() != id { return None; }
                         let cats = body.data.categories.unwrap_or_default();
                         if detect_client_only(&cats) { return Some(id); }
                     }
@@ -382,50 +386,36 @@ pub async fn fetch_curseforge_mods(
     page_size:     Option<u32>,
     index:         Option<u32>,
     search_filter: Option<String>,
+    slug: Option<String>,
 ) -> std::result::Result<serde_json::Value, String> {
     let config_dir  = get_config_dir(&app)?;
-    let cache_path  = config_dir.join("mods_cache.json");
     let api_key     = read_api_key(&config_dir).await;
 
     if api_key.is_empty() {
         return Err("NO_API_KEY".to_string());
     }
 
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-
-    let page_idx   = index.unwrap_or(0);
-    let ps         = page_size.unwrap_or(50);
-    let has_search = search_filter.as_deref().map_or(false, |s| !s.is_empty());
-
-    // Serve first page from cache when not searching
-    if page_idx == 0 && !has_search {
-        if let Ok(s) = tokio::fs::read_to_string(&cache_path).await {
-            if let Ok(cache) = serde_json::from_str::<ModsCacheFile>(&s) {
-                if now.saturating_sub(cache.cached_at) < CACHE_VALIDITY_SECS {
-                    return Ok(json!({
-                        "mods": cache.mods,
-                        "total_count": cache.total_count,
-                        "from_cache": true,
-                    }));
-                }
-            }
-        }
+    let ps = page_size.unwrap_or(50).clamp(1, 50);
+    let page_idx = index.unwrap_or(0);
+    let query = search_filter.as_deref().unwrap_or_default().trim();
+    if slug.is_none() && !query.is_empty() && query.bytes().all(|b| b.is_ascii_digit()) {
+        let mods: Vec<_> = lookup(&api_key, query).await?.into_iter().collect();
+        return Ok(json!({ "total_count": mods.len(), "mods": mods }));
     }
 
     let mut req = HTTP_CLIENT
         .get("https://api.curseforge.com/v1/mods/search")
         .query(&[
             ("gameId",    ARK_ASA_GAME_ID.to_string()),
-            ("sortField", "2".to_string()),
+            ("sortField", "3".to_string()),
             ("sortOrder", "desc".to_string()),
             ("pageSize",  ps.to_string()),
             ("index",     page_idx.to_string()),
         ]);
-    if let Some(ref q) = search_filter {
-        if !q.is_empty() { req = req.query(&[("searchFilter", q.as_str())]); }
+    if let Some(ref slug) = slug {
+        req = req.query(&[("slug", slug)]);
+    } else if !query.is_empty() {
+        req = req.query(&[("searchFilter", query)]);
     }
 
     let resp = req
@@ -437,11 +427,11 @@ pub async fn fetch_curseforge_mods(
 
     let status = resp.status();
     if !status.is_success() {
-        let body = resp.text().await.unwrap_or_default();
-        return if status.as_u16() == 403 {
+
+        return if matches!(status.as_u16(), 401 | 403) {
             Err("INVALID_API_KEY".to_string())
         } else {
-            Err(format!("CurseForge API error {}: {}", status, body))
+            Err(format!("CurseForge API error {}", status))
         };
     }
 
@@ -449,32 +439,24 @@ pub async fn fetch_curseforge_mods(
         .map_err(|e| format!("Failed to parse API response: {}", e))?;
 
     let total_count = cf_resp.pagination.total_count;
-    let mut mods: Vec<CurseForgeMod> = cf_resp.data.into_iter().map(cf_mod_to_domain).collect();
-
-    // Merge local DB results the API missed when searching.
-    // Deduplicate by both ID *and* name (case-insensitive) so a stale local
-    // entry with a wrong ID doesn't appear alongside the API's correct entry
-    // for the same mod (which would let the user add the wrong ID by mistake).
-    if has_search {
-        let query      = search_filter.as_deref().unwrap_or("");
-        let local      = search_local_db(query);
-        let api_ids:   std::collections::HashSet<String> = mods.iter().map(|m| m.id.clone()).collect();
-        let api_names: std::collections::HashSet<String> = mods.iter().map(|m| m.name.to_lowercase()).collect();
-        mods.extend(local.into_iter().filter(|m| {
-            !api_ids.contains(&m.id) && !api_names.contains(&m.name.to_lowercase())
-        }));
-    }
-
-    // Cache the first page (not search results — they change with the query)
-    if page_idx == 0 && !has_search {
-        let cache = ModsCacheFile { mods: mods.clone(), cached_at: now, total_count };
-        if let Ok(s) = serde_json::to_string(&cache) {
-            tokio::fs::write(&cache_path, s).await.ok();
-        }
-    }
-
-    Ok(json!({ "mods": mods, "total_count": total_count, "from_cache": false }))
+    let mut seen = std::collections::HashSet::new();
+    let mods: Vec<_> = cf_resp.data.into_iter()
+        .filter(|m| m.available() && slug.as_ref().map_or(true, |s| m.slug.as_ref() == Some(s)) && seen.insert(m.id))
+        .map(cf_mod_to_domain).collect();
+    Ok(json!({ "mods": mods, "total_count": total_count }))
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Server control
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+
+    #[test]
+    fn only_available_asa_projects_are_accepted() {
+        for (game, available, expected) in [(83374, true, true), (83374, false, false), (1, true, false)] {
+            let item: CfMod = serde_json::from_value(json!({
+                "id": 123, "name": "Test", "gameId": game, "isAvailable": available
+            })).unwrap();
+            assert_eq!(item.available(), expected);
+        }
+    }
+}

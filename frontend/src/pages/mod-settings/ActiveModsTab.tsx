@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import { usePage, useViewportHeight } from '../../components/Pager'
+import React, { useState } from 'react'
 import { useConfigStore, type ConfigStore } from '../../stores/configStore'
-import { useModsStore, type ModsStore } from '../../stores/modsStore'
+import { useModDetails, projectUrl } from '../../stores/modsStore'
 import { useBackupStore } from '../../stores/backupStore'
 import { useShallow } from 'zustand/react/shallow'
 import { invoke } from '../../services/tauri'
@@ -10,90 +11,40 @@ type RemovePending = { modId: string; modName: string; index: number }
 
 export default function ActiveModsTab() {
   const { config, setConfig } = useConfigStore(useShallow((s: ConfigStore) => ({ config: s.config, setConfig: s.setConfig })))
-  const { modCache, setModInfo, getModInfo } = useModsStore(useShallow((s: ModsStore) => ({ modCache: s.modCache, setModInfo: s.setModInfo, getModInfo: s.getModInfo })))
   const store = useBackupStore()
   const { tk } = useI18n()
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [checkingPcOnly, setCheckingPcOnly] = useState(false)
   const [removePending, setRemovePending] = useState<RemovePending | null>(null)
   const [isBackingUp, setIsBackingUp] = useState(false)
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
+  const [scan, setScan] = useState('')
+  const [scanning, setScanning] = useState(false)
+  async function inspect(isolated: boolean, synchronize = false) {
+    if (!config || scanning) return
+    setScanning(true)
+    setScan(synchronize ? 'Descarga aislada y análisis en curso…' : 'Analizando archivos locales…')
+    try { setScan(await invoke<string>(synchronize ? 'sync_managed_mods' : 'inspect_local_mods', { config, isolated })) }
+    catch (err) { setScan(String(err)) }
+    finally { setScanning(false) }
+  }
   const mods = config?.mods?.active_mods ?? []
 
-  // Fetch names for any mod IDs not yet in the cache
-  useEffect(() => {
-    const unknown = mods.filter(id => !modCache[id])
-    if (unknown.length === 0) return
-    unknown.forEach(async (id) => {
-      try {
-        const mod = await invoke('get_curseforge_mod_by_id', { modId: id }) as any
-        if (mod?.name) {
-          setModInfo(id, {
-            name: mod.name,
-            summary: mod.summary ?? '',
-            logoUrl: mod.logo_url ?? null,
-            slug: mod.slug ?? '',
-            downloadCount: mod.download_count ?? 0,
-            categories: mod.categories ?? [],
-            clientOnly: mod.client_only ?? false,
-          })
-        }
-      } catch {
-        // silently ignore — ID stays as display fallback
-      }
-    })
-  }, [mods.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Check PC-only status
-  useEffect(() => {
-    if (mods.length === 0) return
-    const toCheck = mods.filter(id => modCache[id]?.clientOnly !== false)
-    if (toCheck.length === 0) return
-    setCheckingPcOnly(true)
-    invoke('check_client_only_mods', { modIds: toCheck })
-      .then((clientOnlyIds: unknown) => {
-        const pcOnlySet = new Set(clientOnlyIds as string[])
-        toCheck.forEach(id => {
-          const cached = modCache[id]
-          if (cached) setModInfo(id, { ...cached, clientOnly: pcOnlySet.has(id) })
-        })
-      })
-      .catch(() => {})
-      .finally(() => setCheckingPcOnly(false))
-  }, [mods.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { modCache, loading: checkingPcOnly } = useModDetails(mods)
 
   const updateMods = (next: string[]) => {
     if (!config) return
     setConfig({ ...config, mods: { ...config.mods, active_mods: next } })
   }
 
-  // Duplicate name detection
-  const nameCounts: Record<string, number> = {}
-  for (const id of mods) {
-    const name = modCache[id]?.name?.toLowerCase()
-    if (name) nameCounts[name] = (nameCounts[name] ?? 0) + 1
-  }
-  const duplicateNames = new Set(Object.keys(nameCounts).filter(n => nameCounts[n] > 1))
-  const hasDuplicates = duplicateNames.size > 0
+  const duplicateIds = new Set(mods.filter((id, i) => mods.indexOf(id) !== i))
+  const hasDuplicates = duplicateIds.size > 0
 
-  const pcOnlyIds = mods.filter(id => modCache[id]?.clientOnly === true)
+  const pcOnlyIds = mods.filter(id => modCache[id]?.client_only === true)
   const hasPcOnly = pcOnlyIds.length > 0
 
   const removeDuplicates = () => {
-    const seenNames = new Set<string>()
-    const seenIds = new Set<string>()
-    const deduped = mods.filter(id => {
-      if (seenIds.has(id)) return false
-      seenIds.add(id)
-      const name = modCache[id]?.name?.toLowerCase()
-      if (name) {
-        if (seenNames.has(name)) return false
-        seenNames.add(name)
-      }
-      return true
-    })
-    updateMods(deduped)
+    updateMods([...new Set(mods)])
     setSelectedIdx(null)
   }
 
@@ -200,8 +151,9 @@ export default function ActiveModsTab() {
       return name.includes(q) || id.includes(q)
     })
 
+  const page = usePage(filteredIndices.length, Math.max(2, Math.floor((useViewportHeight() - 445) / 53)), q)
   const selectedId = selectedIdx !== null ? mods[selectedIdx] : null
-  const selectedInfo = selectedId ? getModInfo(selectedId) : null
+  const selectedInfo = selectedId ? modCache[selectedId] : null
 
   // ── Mod remove warning modal ──────────────────────────────────────────────────
   const usage = removePending ? store.modUsageHistory[removePending.modId] : null
@@ -316,6 +268,14 @@ export default function ActiveModsTab() {
           )}
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ark-cyan">
+          <button className="ark-action-btn px-2 py-1" disabled={scanning || !mods.length} onClick={() => inspect(false, true)}
+            title="Descarga en AppContainer, valida el ZIP y analiza con Defender antes de instalar. Requiere distribución autorizada y el servidor detenido.">Instalar o actualizar</button>
+          <button className="ark-action-btn px-2 py-1" disabled={scanning || !mods.length} onClick={() => inspect(false)}>Analizar con Defender</button>
+          <button className="ark-action-btn px-2 py-1" disabled={scanning || !mods.length} onClick={() => inspect(true)}
+            title="Analiza con Defender y abre un inventario SHA-256 en Windows Sandbox sin red y en solo lectura. No ejecuta mods.">Inspección aislada ↗</button>
+          <span role="status">{mods.length ? scan || 'Al iniciar se comprueban las actualizaciones y la integridad.' : 'Sin mods activos'}</span>
+        </div>
         {/* PC-only warning banner */}
         {hasPcOnly && (
           <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/40 text-red-300/80 text-xs px-4 py-2.5 rounded-lg">
@@ -340,10 +300,7 @@ export default function ActiveModsTab() {
         {hasDuplicates && (
           <div className="flex items-center gap-3 bg-yellow-400/10 border border-yellow-400/40 text-yellow-300/80 text-xs px-4 py-2 rounded-lg">
             <span className="flex-1">
-              {tk('duplicate_mods_warning', '⚠ Duplicate mods:')} {[...duplicateNames].map(n => {
-                const id = mods.find(i => modCache[i]?.name?.toLowerCase() === n)
-                return id ? modCache[id]?.name : null
-              }).filter(Boolean).join(', ')}
+              {tk('duplicate_mods_warning', '⚠ Duplicate mods:')} {[...duplicateIds].join(', ')}
             </span>
             <button
               onClick={removeDuplicates}
@@ -365,7 +322,7 @@ export default function ActiveModsTab() {
             <span className="text-ark-cyan/70 text-xs font-bold tracking-widest uppercase">
               {tk('active_mods_title', 'Active Mods')} ({q ? `${filteredIndices.length}/` : ''}{mods.length})
             </span>
-            <span className="text-ark-cyan/40 text-xs">{tk('load_order_hint', 'Load order ↑ = higher priority')}</span>
+            {page.pager}<span className="text-ark-cyan/40 text-xs">{tk('load_order_hint', 'Load order ↑ = higher priority')}</span>
           </div>
           <div className="ark-scroll overflow-y-auto" style={{ maxHeight: 'calc(100vh - 320px)' }}>
             {mods.length === 0 ? (
@@ -378,12 +335,12 @@ export default function ActiveModsTab() {
                 {tk('no_mods_match', 'No mods match "{{query}}".').replace('{{query}}', searchQuery)}
               </div>
             ) : (
-              filteredIndices.map(({ id: modId, i }) => {
-                const info = getModInfo(modId)
+              filteredIndices.slice(page.start, page.end).map(({ id: modId, i }) => {
+                const info = modCache[modId]
                 const displayName = info?.name ?? modId
                 const isResolved = !!info?.name
-                const isDuplicate = info?.name ? duplicateNames.has(info.name.toLowerCase()) : false
-                const isPcOnly = info?.clientOnly === true
+                const isDuplicate = duplicateIds.has(modId)
+                const isPcOnly = info?.client_only === true
 
                 return (
                   <div
@@ -417,8 +374,8 @@ export default function ActiveModsTab() {
                       <span className="w-5 h-5 flex items-center justify-center border border-ark-cyan/50 text-ark-cyan text-[10px] font-bold flex-shrink-0">A</span>
                     )}
 
-                    {info?.logoUrl ? (
-                      <img src={info.logoUrl} alt="" className="w-6 h-6 rounded object-cover flex-shrink-0 opacity-70" />
+                    {info?.logo_url ? (
+                      <img src={info.logo_url} alt="" className="w-6 h-6 rounded object-cover flex-shrink-0 opacity-70" />
                     ) : null}
 
                     <div className="flex-1 min-w-0">
@@ -438,7 +395,7 @@ export default function ActiveModsTab() {
                     </div>
 
                     <button
-                      onClick={(e) => { e.stopPropagation(); invoke('open_external_url', { url: `https://www.curseforge.com/ark-survival-ascended/mods/${info?.slug || modId}` }) }}
+                      onClick={(e) => { e.stopPropagation(); invoke('open_external_url', { url: projectUrl(modId, info?.slug) }) }}
                       className="text-ark-cyan/30 hover:text-ark-cyan/70 text-xs transition flex-shrink-0"
                       title="Ver en CurseForge"
                     >↗</button>
@@ -464,8 +421,8 @@ export default function ActiveModsTab() {
         <div className="flex-1 flex items-center justify-center p-6 overflow-y-auto">
           {selectedId ? (
             <div className="text-center space-y-3 w-full">
-              {selectedInfo?.logoUrl ? (
-                <img src={selectedInfo.logoUrl} alt="" className="w-20 h-20 rounded object-cover mx-auto opacity-80" />
+              {selectedInfo?.logo_url ? (
+                <img src={selectedInfo.logo_url} alt="" className="w-20 h-20 rounded object-cover mx-auto opacity-80" />
               ) : (
                 <div className="text-ark-cyan/30 text-4xl">📦</div>
               )}
@@ -474,7 +431,7 @@ export default function ActiveModsTab() {
                   {selectedInfo?.name ?? selectedId}
                 </p>
                 <p className="text-ark-cyan/40 text-xs font-mono mt-0.5">ID: {selectedId}</p>
-                {selectedInfo?.clientOnly && (
+                {selectedInfo?.client_only && (
                   <p className="text-red-400/80 text-[10px] mt-1 border border-red-500/40 bg-red-500/10 px-2 py-0.5 rounded inline-block">
                     {tk('pc_only_crash_warning', '⚠ PC-Only — will crash the server')}
                   </p>
@@ -490,15 +447,15 @@ export default function ActiveModsTab() {
                   ))}
                 </div>
               )}
-              {selectedInfo?.downloadCount ? (
-                <p className="text-ark-cyan/30 text-xs">↓ {selectedInfo.downloadCount.toLocaleString()} {tk('downloads', 'downloads')}</p>
+              {selectedInfo?.download_count ? (
+                <p className="text-ark-cyan/30 text-xs">↓ {selectedInfo.download_count.toLocaleString()} {tk('downloads', 'downloads')}</p>
               ) : null}
-              <div className="text-ark-cyan/40 text-xs">Orden: #{(selectedIdx ?? 0) + 1}</div>
+              <div className="text-ark-cyan/40 text-xs">Orden #{(selectedIdx ?? 0) + 1} · {selectedInfo?.live ? 'CurseForge' : selectedInfo ? 'Catálogo local' : 'Sin verificar'} {selectedInfo?.date_modified?.slice(0, 10)}</div>
               <button
-                onClick={() => invoke('open_external_url', { url: `https://www.curseforge.com/ark-survival-ascended/mods/${selectedInfo?.slug || selectedId}` })}
+                onClick={() => invoke('open_external_url', { url: projectUrl(selectedId, selectedInfo?.slug, true) })}
                 className="inline-block ark-action-btn text-xs px-3 py-1 mt-2"
               >
-                VER EN CURSEFORGE ↗
+                {selectedInfo?.slug ? 'ARCHIVOS EN CURSEFORGE ↗' : 'BUSCAR EN CURSEFORGE ↗'}
               </button>
             </div>
           ) : (

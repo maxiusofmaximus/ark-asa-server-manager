@@ -1,3 +1,4 @@
+import OptionPages from './OptionPages'
 import { useBackupStore, type CloudProvider } from '../../stores/backupStore'
 import { useI18n } from '../../i18n/useI18n'
 import { Section, Field } from '../ui/OptionsUI'
@@ -23,9 +24,9 @@ export default function BackupTab({ actions }: BackupTabProps) {
   const isCloudProvider = !['none', 'icloud'].includes(store.provider)
 
   return (
-    <>
+    <div className="backup-workspace">
       <Section title={tk('section_backup_dest', 'Backup Destination')}>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="backup-list">
           {(Object.keys(PROVIDER_COLORS) as CloudProvider[]).map((pVal) => {
             const color = PROVIDER_COLORS[pVal]
             const label = pVal === 'none' ? tk('provider_none', 'No provider')
@@ -33,7 +34,7 @@ export default function BackupTab({ actions }: BackupTabProps) {
                          : pVal === 'gdrive' ? 'Google Drive'
                          : pVal === 'onedrive' ? 'OneDrive'
                          : pVal === 'icloud' ? 'iCloud'
-                         : 'S3-compatible'
+                         : tk('backup_s3','S3-compatible')
             const desc = pVal === 's3' ? 'AWS S3, Backblaze B2, Wasabi, R2…'
                          : pVal === 'gdrive' ? 'OAuth 2.0 — requires GCP app'
                          : pVal === 'onedrive' ? 'OAuth 2.0 — requires Azure app'
@@ -42,7 +43,7 @@ export default function BackupTab({ actions }: BackupTabProps) {
                          : ''
             return (
               <button
-                key={pVal}
+                key={pVal} aria-pressed={store.provider === pVal}
                 onClick={() => store.setProvider(pVal)}
                 className="rounded-md p-3 text-left transition-all"
                 style={{
@@ -56,7 +57,7 @@ export default function BackupTab({ actions }: BackupTabProps) {
                 </p>
                 {desc && (
                   <p className="text-[10px] mt-0.5" style={{ color: store.provider === pVal ? `${color}99` : 'rgba(255,255,255,0.2)' }}>
-                    {desc}
+                    {tk('backup_hint_' + pVal, desc)}
                   </p>
                 )}
               </button>
@@ -65,10 +66,12 @@ export default function BackupTab({ actions }: BackupTabProps) {
         </div>
       </Section>
 
+      <OptionPages key={store.provider}>
+      {store.provider === 'none' && <div className="options-empty">{tk('backup_choose','Choose a destination to configure backups.')}</div>}
       {store.provider === 'local_folder' && (
         <Section title={tk('section_local_folder', 'Local Folder')}>
           <p className="text-ark-cyan/40 text-xs mb-3">
-            Copia el backup como .zip a esta carpeta. Ponla dentro de tu carpeta sincronizada de
+            Guarda la copia en formato .zip a esta carpeta. Ponla dentro de tu carpeta sincronizada de
             <span className="text-ark-cyan/60"> OneDrive</span>,
             <span className="text-ark-cyan/60"> Google Drive</span> o
             <span className="text-ark-cyan/60"> Dropbox</span> para tener respaldo automático en la nube
@@ -89,10 +92,10 @@ export default function BackupTab({ actions }: BackupTabProps) {
             Compatible con AWS S3, Contabo Object Storage, Seenode, Cloudflare R2, Backblaze B2, Wasabi, MinIO, etc.
           </p>
           <div className="space-y-2">
-            <Field label="Endpoint URL" value={store.s3Endpoint} onChange={(v) => store.setS3Field('s3Endpoint', v)} placeholder="https://eu2.contabostorage.com" />
-            <Field label="Bucket" value={store.s3Bucket} onChange={(v) => store.setS3Field('s3Bucket', v)} placeholder="ark-backups" />
-            <Field label="Access Key" value={store.s3AccessKey} onChange={(v) => store.setS3Field('s3AccessKey', v)} placeholder="AKIAIOSFODNN7EXAMPLE" />
-            <Field label="Secret Key" value={store.s3SecretKey} onChange={(v) => store.setS3Field('s3SecretKey', v)} placeholder="wJalrXUtnFEMI/K7MDENG/..." type="password" />
+            <Field label={tk('backup_endpoint', 'Endpoint URL')} value={store.s3Endpoint} onChange={(v) => store.setS3Field('s3Endpoint', v)} placeholder="https://eu2.contabostorage.com" />
+            <Field label={tk('backup_bucket', 'Bucket')} value={store.s3Bucket} onChange={(v) => store.setS3Field('s3Bucket', v)} placeholder="ark-backups" />
+            <Field label={tk('backup_access', 'Access Key')} value={store.s3AccessKey} onChange={(v) => store.setS3Field('s3AccessKey', v)} placeholder="AKIAIOSFODNN7EXAMPLE" />
+            <Field label={tk('backup_secret', 'Secret Key')} value={store.s3SecretKey} onChange={(v) => store.setS3Field('s3SecretKey', v)} placeholder="wJalrXUtnFEMI/K7MDENG/..." type="password" />
             <Field label={tk('region', 'Region')} value={store.s3Region} onChange={(v) => store.setS3Field('s3Region', v)} placeholder="us-east-1" />
           </div>
           <div className="mt-3 flex items-center gap-3">
@@ -115,11 +118,11 @@ export default function BackupTab({ actions }: BackupTabProps) {
       {store.provider === 'gdrive' && (
         <Section title="Google Drive">
           <p className="text-ark-cyan/40 text-xs mb-3">
-            Crea una app en <span className="text-ark-cyan/60">console.cloud.google.com</span> → OAuth 2.0 → Desktop App. Agrega tu cuenta como usuario de prueba. Copia el Client ID y Client Secret aquí.
+            Crea una app en <span className="text-ark-cyan/60">console.cloud.google.com</span> → OAuth 2.0 → Aplicación de escritorio. Añade tu cuenta de prueba y copia el ID y el secreto del cliente.
           </p>
           <div className="space-y-2">
-            <Field label="Client ID" value={store.gdriveClientId} onChange={(v) => store.setGDriveField('gdriveClientId', v)} placeholder="12345.apps.googleusercontent.com" />
-            <Field label="Client Secret" value={store.gdriveClientSecret} onChange={(v) => store.setGDriveField('gdriveClientSecret', v)} placeholder="GOCSPX-..." type="password" />
+            <Field label={tk('backup_client', 'Client ID')} value={store.gdriveClientId} onChange={(v) => store.setGDriveField('gdriveClientId', v)} placeholder="12345.apps.googleusercontent.com" />
+            <Field label={tk('backup_client_secret', 'Client Secret')} value={store.gdriveClientSecret} onChange={(v) => store.setGDriveField('gdriveClientSecret', v)} placeholder="GOCSPX-..." type="password" />
           </div>
           {store.gdriveAccessToken && (
             <p className="text-green-400/70 text-xs mt-2">{tk('authorized', '✅ Authorized — token active')}</p>
@@ -144,10 +147,10 @@ export default function BackupTab({ actions }: BackupTabProps) {
       {store.provider === 'onedrive' && (
         <Section title="OneDrive (Microsoft)">
           <p className="text-ark-cyan/40 text-xs mb-3">
-            Crea una app en <span className="text-ark-cyan/60">portal.azure.com</span> → Registros de App → Nueva. Tipo de cuenta: "Cualquier org + cuentas personales". Agrega redirect URI: <span className="text-ark-cyan/60 font-mono">http://localhost</span>. No necesitas client secret.
+            Crea una app en <span className="text-ark-cyan/60">portal.azure.com</span> → Registros de App → Nueva. Tipo de cuenta: "Cualquier org + cuentas personales". Agrega la dirección de redirección: <span className="text-ark-cyan/60 font-mono">http://localhost</span>. No necesitas el secreto del cliente.
           </p>
           <div className="space-y-2">
-            <Field label="Client ID (Application ID)" value={store.onedriveClientId} onChange={(v) => store.setOneDriveField('onedriveClientId', v)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+            <Field label={tk('backup_app', 'Client ID (Application ID)')} value={store.onedriveClientId} onChange={(v) => store.setOneDriveField('onedriveClientId', v)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
           </div>
           {store.onedriveAccessToken && (
             <p className="text-green-400/70 text-xs mt-2">{tk('authorized', '✅ Authorized — token active')}</p>
@@ -196,7 +199,7 @@ export default function BackupTab({ actions }: BackupTabProps) {
 
           {store.backupHistory.length > 0 && (
             <Section title={tk('section_backup_history', 'Backup History')}>
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
+              <div className="space-y-1.5 ">
                 {store.backupHistory.map((b, i) => (
                   <div
                     key={i}
@@ -229,7 +232,7 @@ export default function BackupTab({ actions }: BackupTabProps) {
               {actions.listError && <p className="text-red-400/80 text-xs">{actions.listError}</p>}
 
               {actions.cloudList.length > 0 && (
-                <div className="space-y-1.5 max-h-52 overflow-y-auto mt-2">
+                <div className="space-y-1.5  mt-2">
                   {actions.cloudList.map((entry) => {
                     const isRestoring = actions.restoring === entry.key
                     const sizeMB = (entry.size_bytes / 1024 / 1024).toFixed(1)
@@ -278,6 +281,7 @@ export default function BackupTab({ actions }: BackupTabProps) {
           )}
         </>
       )}
-    </>
+      </OptionPages>
+    </div>
   )
 }

@@ -1,3 +1,4 @@
+import OptionPages from './options/OptionPages'
 import { useState, useMemo, useCallback } from 'react'
 import { useI18n } from '../i18n/useI18n'
 
@@ -187,7 +188,8 @@ export default function ConfigFormEditor({ content, onSave, onCancel }: ConfigFo
     edits[section]?.[key] !== undefined && edits[section][key] !== original
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="form-workspace">
+      <OptionPages>
       {error && <p className="text-red-400/80 text-xs">{error}</p>}
 
       {sections.map((sec) => {
@@ -199,7 +201,7 @@ export default function ConfigFormEditor({ content, onSave, onCancel }: ConfigFo
         return (
           <div
             key={sec.name || '__root__'}
-            className="rounded-md overflow-hidden"
+            className="rounded-md form-block"
             style={{ border: '1px solid rgba(0,200,255,0.15)' }}
           >
             {/* Section header */}
@@ -403,6 +405,7 @@ export default function ConfigFormEditor({ content, onSave, onCancel }: ConfigFo
       })}
 
       {/* Action bar */}
+      </OptionPages>
       <div className="flex items-center gap-3 pt-2">
         <button
           onClick={handleSave}

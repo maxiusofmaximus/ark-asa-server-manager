@@ -1,3 +1,4 @@
+import { usePage, useViewportHeight } from '../../components/Pager'
 import { useState } from 'react'
 import { invoke } from '../../services/tauri'
 import { useBackupStore, type BackupStore } from '../../stores/backupStore'
@@ -59,6 +60,7 @@ export default function FriendContacts() {
   }
 
   const handleAddContact = () => {
+    page.go(Math.floor(friendContacts.length / size))
     addFriendContact({ name: tk('default_contact_name', 'Friend'), ip: '' })
   }
 
@@ -72,6 +74,8 @@ export default function FriendContacts() {
     removeFriendContact(id)
   }
 
+  const size = Math.max(3, Math.floor((useViewportHeight() - 322) / 50))
+  const page = usePage(friendContacts.length, size)
   return (
     <div className="ark-panel rounded-lg p-4 space-y-3">
       {/* Header */}
@@ -95,14 +99,14 @@ export default function FriendContacts() {
         </button>
       </div>
 
-      {/* Contact list */}
+      {page.pager}
       {friendContacts.length === 0 ? (
         <p className="text-ark-cyan/25 text-xs py-2 text-center">
           {tk('no_contacts', 'No contacts — add your friends\' IPs with the + button')}
         </p>
       ) : (
         <div className="space-y-1.5">
-          {friendContacts.map((contact) => {
+          {friendContacts.slice(page.start, page.end).map((contact) => {
             const isPinging = activePingContactId === contact.id
             return (
               <div

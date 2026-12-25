@@ -19,16 +19,16 @@ pub mod commands;
 pub mod events;
 
 mod ark;
+#[cfg(windows)]
+mod webview_fix;
 
 use commands::*;
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::AtomicBool;
-use tauri::{Manager, Emitter};
+use tauri::Manager;
 
-pub fn run() {
-    let tray_state     = Arc::new(TrayState { minimize_to_tray: AtomicBool::new(true) });
-    let on_demand_state = Arc::new(stub::OnDemandState::new());
-
+// Only start background services in the primary instance, after resolving its profile.
+fn start_background_services() {
     // v2.1 — admin auth + loopback HTTP API.
     // AuthState::load_or_init is async; bounded blocking spawn so the UI thread
     // does not stall on first run.
@@ -316,11 +316,44 @@ pub fn run() {
             }
         });
     }
+}
 
-    tauri::Builder::default()
+pub fn run() {
+    // Before any thread or window: Edge can leave WebView2's registry entry pointing at a removed version.
+    #[cfg(windows)]
+    webview_fix::apply();
+    let tray_state     = Arc::new(TrayState {
+        minimize_to_tray: AtomicBool::new(true),
+        listener_ready: AtomicBool::new(false),
+    });
+    let on_demand_state = Arc::new(stub::OnDemandState::new());
+
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        if !args.iter().any(|arg| arg == startup::LOGIN_ARG) {
+            show_manager(app);
+        }
+    }));
+    builder
         .manage(PingState(Mutex::new(None)))
         .manage(tray_state)
         .manage(on_demand_state)
+        .on_window_event(|window, event| {
+            if window.label() != "main" { return; }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let state = window.state::<Arc<TrayState>>();
+                if state.minimize_to_tray.load(std::sync::atomic::Ordering::SeqCst) {
+                    if let Err(err) = window.hide() {
+                        log::warn!("Cannot hide manager: {err}");
+                        let _ = window.minimize();
+                    }
+                } else {
+                    request_manager_exit(window.app_handle());
+                }
+            }
+        })
         .setup(|app| {
             use tauri::menu::{MenuBuilder, MenuItemBuilder};
             use tauri::tray::TrayIconBuilder;
@@ -356,6 +389,8 @@ pub fn run() {
                 log::warn!("[config] could not resolve config dir; router will fall back to defaults");
             }
 
+            start_background_services();
+
             // v2.2 / P5 — Audit-log database. Load the operator's *persisted*
             // choice (`<config_dir>/database.toml`, DB_* env override), build
             // the DAO and **retain** it (previously the built DAO was dropped,
@@ -376,41 +411,29 @@ pub fn run() {
             // version, lifecycle and log snapshots.
             events::spawn_event_publisher(app.handle().clone());
 
-            let show_item = MenuItemBuilder::with_id("show", "Show").build(app)?;
+            let show_item = MenuItemBuilder::with_id("show", "Mostrar gestor").build(app)?;
             let sep       = tauri::menu::PredefinedMenuItem::separator(app)?;
-            let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+            let quit_item = MenuItemBuilder::with_id("quit", "Salir").build(app)?;
             let menu = MenuBuilder::new(app).items(&[&show_item, &sep, &quit_item]).build()?;
 
             let tray = TrayIconBuilder::new()
-                .icon(tauri::include_image!("icons/icon.png"))
+                .icon(tauri::include_image!("icons/tray.png"))
                 .tooltip("ARK ASA Server Manager")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
-                    "show" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
-                    }
-                    "quit" => {
-                        let _ = app.emit("tray-quit", ());
-                        let app2 = app.clone();
-                        std::thread::spawn(move || {
-                            std::thread::sleep(std::time::Duration::from_millis(600));
-                            app2.exit(0);
-                        });
-                    }
+                    "show" => show_manager(app),
+                    "quit" => request_manager_exit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
-                    use tauri::tray::TrayIconEvent;
-                    if matches!(event, TrayIconEvent::Click { .. }) {
-                        let app = tray.app_handle();
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
+                    use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event {
+                        show_manager(tray.app_handle());
                     }
                 })
                 .build(app)?;
@@ -419,6 +442,14 @@ pub fn run() {
             // We must keep the handle alive for the entire app lifetime.
             // std::mem::forget prevents the destructor from running.
             std::mem::forget(tray);
+
+            let login = cfg!(windows) && std::env::args_os().any(|arg| arg == startup::LOGIN_ARG);
+            if let Err(error) = startup::initialize() {
+                log::warn!("Windows startup preference: {error}");
+            }
+            if !login {
+                show_manager(app.handle());
+            }
 
             // Wire the Stronghold plugin inside setup so we can use
             // `app.path().app_local_data_dir()` for the salt file (per
@@ -460,6 +491,8 @@ pub fn run() {
             crate::commands::config::load_config_for_profile,
             crate::commands::config::save_config_for_profile,
             crate::commands::profiles::list_server_profiles,
+            crate::commands::profiles::take_startup_profiles,
+            crate::commands::profiles::set_profile_auto_start,
             crate::commands::profiles::active_server_profile,
             crate::commands::profiles::set_active_server_profile,
             crate::commands::profiles::create_server_profile,
@@ -542,6 +575,8 @@ pub fn run() {
             crate::commands::mods::fetch_curseforge_mods,
             crate::commands::mods::get_curseforge_mod_by_id,
             crate::commands::mods::check_mods_available,
+            crate::ark::mod_guard::inspect_local_mods,
+            crate::ark::mod_guard::sync_managed_mods,
             crate::commands::mods::check_client_only_mods,
             crate::commands::mods::clear_mods_cache,
             // Server control
@@ -618,6 +653,7 @@ pub fn run() {
             // Tray
             crate::commands::app::set_minimize_to_tray,
             crate::commands::app::quit_app,
+            crate::commands::startup::windows_startup,
             // On-demand stubs
             crate::commands::app::enable_on_demand,
             crate::commands::app::disable_on_demand,

@@ -77,7 +77,11 @@ impl SteamCmdInstaller {
 impl Installer for SteamCmdInstaller {
     async fn is_installed(&self) -> Result<bool> {
         let binaries_path = self.server_dir.join("ShooterGame").join("Binaries");
-        Ok(binaries_path.exists())
+        #[cfg(windows)]
+        let executable = binaries_path.join("Win64/ArkAscendedServer.exe");
+        #[cfg(not(windows))]
+        let executable = binaries_path.join("Linux/ArkAscendedServer");
+        Ok(executable.is_file())
     }
 
     async fn install(&self) -> Result<()> {

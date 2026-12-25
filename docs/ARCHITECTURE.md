@@ -1,8 +1,8 @@
-# ARK ASA Config Manager - Architecture
+# ARK ASA Server Manager - Architecture
 
 ## Overview
 
-This document describes the professional architecture of the ARK ASA Configuration Manager system.
+This document describes the professional architecture of the ARK ASA Server Manager system.
 
 ## System Design
 

@@ -5,8 +5,8 @@
  * green/red dot so the operator instantly knows whether the install
  * is in sync with Steam.
  *
- *  🟢 Up to date     Version 8822334
- *  🔴 Outdated       Version 8811722 → latest 8822334
+ *  🟢 Al día     Version 8822334
+ *  🔴 Desactualizado       Version 8811722 → latest 8822334
  *  ⚪ Unknown        No SteamCMD output / manifest missing
  */
 import { useState } from 'react'
@@ -63,14 +63,14 @@ export default function VersionBadge({ info, loading, updating, onRefresh, onUpd
               }}
               className="text-[10px] px-2 py-0.5 rounded bg-ark-cyan/20 text-ark-cyan hover:bg-ark-cyan/30 disabled:opacity-50"
             >
-              {updating ? 'updating…' : 'yes, update'}
+              {updating ? 'Actualizando…' : 'Confirmar'}
             </button>
             <button
               type="button"
               onClick={() => setConfirming(false)}
               className="text-[10px] px-2 py-0.5 rounded text-ark-cyan/50 hover:text-ark-cyan"
             >
-              cancel
+              Cancelar
             </button>
           </div>
         ) : (
@@ -80,7 +80,7 @@ export default function VersionBadge({ info, loading, updating, onRefresh, onUpd
             onClick={() => setConfirming(true)}
             className="text-[10px] px-2 py-0.5 rounded border border-ark-cyan/30 text-ark-cyan/80 hover:text-ark-cyan hover:border-ark-cyan disabled:opacity-50"
           >
-            ⤓ update now
+            ⤓ Actualizar
           </button>
         )
       ) : null}
@@ -90,8 +90,8 @@ export default function VersionBadge({ info, loading, updating, onRefresh, onUpd
 
 function pick(status: ReturnType<typeof versionStatus>): { color: string; label: string; dot: string } {
   switch (status) {
-    case 'current':  return { color: 'rgb(74,222,128)',  label: 'Up to date',  dot: '🟢' }
-    case 'outdated': return { color: 'rgb(248,113,113)', label: 'Outdated',    dot: '🔴' }
-    case 'unknown':  return { color: 'rgb(148,163,184)', label: 'No manifest', dot: '⚪' }
+    case 'current':  return { color: 'rgb(74,222,128)',  label: 'Al día',  dot: '🟢' }
+    case 'outdated': return { color: 'rgb(248,113,113)', label: 'Desactualizado',    dot: '🔴' }
+    case 'unknown':  return { color: 'rgb(148,163,184)', label: 'Sin manifiesto', dot: '⚪' }
   }
 }

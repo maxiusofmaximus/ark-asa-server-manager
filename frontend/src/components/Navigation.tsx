@@ -19,7 +19,7 @@ export default function Navigation({ activeTab, onTabChange }: NavigationProps) 
       <div className="px-8 py-4">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-3xl font-bold bg-gradient-to-r from-ark-cyan to-ark-purple bg-clip-text text-transparent">
-            ARK ASA Configuration Manager
+            ARK ASA Server Manager
           </h1>
           <div className="text-sm text-ark-cyan">v2.0.0</div>
         </div>

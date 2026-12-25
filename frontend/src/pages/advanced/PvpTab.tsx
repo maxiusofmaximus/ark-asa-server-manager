@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import SettingRow from '../../components/SettingRow'
-import SettingsPanel from '../../components/SettingsPanel'
 import { useConfigUpdate } from '../../hooks/useConfigUpdate'
 import type { ServerConfig } from '../../types'
 
@@ -8,7 +7,7 @@ interface PvpTabProps {
   config: ServerConfig
 }
 
-export default function PvpTab({ config }: PvpTabProps) {
+export default function usePvpTab({ config }: PvpTabProps) {
   const updatePvp = useConfigUpdate('pvp')
 
   const settings = useMemo(
@@ -30,19 +29,15 @@ export default function PvpTab({ config }: PvpTabProps) {
     [config.pvp, updatePvp]
   )
 
-  return (
-    <SettingsPanel title="PVP SETTINGS">
-      {settings.map((setting, i) => (
-        <SettingRow
-          key={i}
-          label={setting.label}
-          value={setting.value}
-          type={setting.type}
-          onChange={setting.onChange}
-          step={setting.step}
-          testId={`pvp-${setting.label.toLowerCase().replace(/ /g, '-')}`}
-        />
-      ))}
-    </SettingsPanel>
-  )
+  return settings.map((setting, i) => (
+    <SettingRow
+      key={i}
+      label={setting.label}
+      value={setting.value}
+      type={setting.type}
+      onChange={setting.onChange}
+      step={setting.step}
+      testId={`pvp-${setting.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

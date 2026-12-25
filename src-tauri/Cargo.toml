@@ -1,6 +1,6 @@
 [package]
 name = "ark-asa-config"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2021"
 rust-version = "1.80"
 authors = ["MaxiusOfMaximus"]
@@ -58,6 +58,12 @@ tower = "0.4"
 tower-http = { version = "0.5", features = ["cors", "trace"] }
 jsonwebtoken = "9.3"
 parking_lot = "0.12"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.59", features = ["Win32_Security_Isolation", "Win32_System_Threading", "Win32_Foundation"] }
+tempfile = "3"
+tauri-plugin-single-instance = "2.5"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

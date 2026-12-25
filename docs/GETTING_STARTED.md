@@ -1,4 +1,4 @@
-# 🎮 ARK ASA Configuration Manager - Guía de Inicio Rápido
+# 🎮 ARK ASA Server Manager - Guía de Inicio Rápido
 
 > **Para Principiantes Completos:** Esta guía explica CADA paso, sin asumir conocimiento técnico previo.
 
@@ -19,7 +19,7 @@
 
 ## ¿Qué es esto?
 
-**ARK ASA Configuration Manager** es una aplicación (programa) que te permite:
+**ARK ASA Server Manager** es una aplicación (programa) que te permite:
 - ✅ Crear y configurar un servidor de **ARK: Survival Ascended** en tu PC
 - ✅ Cambiar las "reglas del juego" (cuántos dinosaurios, velocidad de crecimiento, etc.)
 - ✅ Agregar "mods" (modificaciones que cambian el juego)
@@ -64,7 +64,7 @@ Antes de empezar, necesitas:
 
 ### Paso 1: Descargar el instalador
 
-1. Ve a: https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/releases
+1. Ve a: https://github.com/maxiusofmaximus/ark-asa-server-manager/releases
 2. Busca la versión más nueva (debería decir "Latest Release" en verde)
 3. Descarga el archivo que termina en `.exe` (ejemplo: `ARK.ASA.Config.Manager_2.0.0_x64-setup.exe`)
    - Este es el "instalador" — es como descargar un juego desde Steam

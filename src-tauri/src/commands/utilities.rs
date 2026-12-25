@@ -122,11 +122,15 @@ pub fn detect_local_ip() -> Option<String> {
 
 #[tauri::command]
 pub fn open_external_url(url: String) -> std::result::Result<(), String> {
+    let target = reqwest::Url::parse(&url).map_err(|_| "URL inválida")?;
+    if !matches!(target.scheme(), "http" | "https") || target.host_str().is_none() {
+        return Err("Solo se permiten enlaces web.".into());
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let mut cmd = Command::new("cmd");
-        cmd.args(["/C", "start", "", url.as_str()]);
+        let mut cmd = Command::new(r"C:\Windows\explorer.exe");
+        cmd.arg(target.as_str());
         cmd.creation_flags(0x08000000);
         cmd.spawn().map_err(|e| format!("Failed to open URL: {}", e))?;
     }

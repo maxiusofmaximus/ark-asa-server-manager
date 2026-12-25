@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePage, useViewportHeight } from '../../components/Pager'
+import { useEffect, useRef, useState } from 'react'
 import { invoke } from '../../services/tauri'
 import { logger } from '../../services/logger'
 import type { ServerConfig, MapInstanceStatus } from '../../types'
@@ -45,7 +46,7 @@ function Card({ label, value, sub, accent = false }: {
 function Sparkline({ samples, stroke }: { samples: (number | null)[]; stroke: string }) {
   const pts = samples.filter((v): v is number => v !== null)
   if (pts.length < 2) {
-    return <div className="h-16 flex items-center justify-center text-[11px] text-white/30">Reuniendo datos…</div>
+    return <div className="h-16 flex items-center justify-center text-[11px] text-white/30">{pts.length ? 'Una muestra disponible' : 'Sin datos'}</div>
   }
   const w = 300, h = 56
   const min = Math.min(...pts), max = Math.max(...pts)
@@ -59,42 +60,58 @@ function Sparkline({ samples, stroke }: { samples: (number | null)[]; stroke: st
   )
 }
 
-export default function AnalyticsTab({ config }: { config: ServerConfig }) {
+export default function AnalyticsTab({ config, maps, paused }: { paused?: boolean; config: ServerConfig; maps: MapInstanceStatus[] }) {
   const [metrics, setMetrics] = useState<Metrics | null>(null)
-  const [maps, setMaps] = useState<MapInstanceStatus[]>([])
+  const page = usePage(maps.length, Math.max(2, Math.floor((useViewportHeight() - 502) / 30)))
   const [history, setHistory] = useState<Sample[]>([])
   const [err, setErr] = useState<string | null>(null)
-  const timer = useRef<number | null>(null)
-
-  const poll = useCallback(async () => {
-    try {
-      const [m, statuses] = await Promise.all([
-        invoke<Metrics>('get_server_metrics'),
-        invoke<MapInstanceStatus[]>('get_cluster_instance_status', { config }),
-      ])
-      setMetrics(m)
-      setMaps(statuses ?? [])
-      setErr(null)
-      setHistory((prev) => {
-        const next = [...prev, {
-          t: m?.timestamp_ms ?? Date.now(),
-          mem: typeof m?.memory_mb === 'number' ? m.memory_mb : null,
-          fps: typeof m?.fps === 'number' ? m.fps : null,
-        }]
-        return next.slice(-MAX_SAMPLES)
-      })
-    } catch (e) {
-      logger.warn('analytics poll failed', e)
-      setErr(e instanceof Error ? e.message : String(e))
-    }
-  }, [config])
-
+  const lastPid = useRef<number | null | undefined>(undefined)
   useEffect(() => {
-    void poll()
-    timer.current = window.setInterval(() => void poll(), POLL_MS)
-    return () => { if (timer.current) window.clearInterval(timer.current) }
-  }, [poll])
+    if (paused) return
+    let disposed = false
+    let pending = false
+    const tick = async () => {
+      if (pending || document.hidden || disposed) return
+      pending = true
+      try {
+        const m = await invoke<Metrics>('get_server_metrics')
+        if (disposed) return
+        const reset = lastPid.current !== m.process_id
+        lastPid.current = m.process_id
+        setMetrics(m)
+        setErr(null)
+        const t = m.timestamp_ms ?? Date.now()
+        const mem = m.memory_mb ?? null
+        const fps = m.fps ?? null
+        setHistory(prev => {
+          if (!m.running) return []
+          const recent = reset ? [] : prev.filter(sample => t - sample.t < MAX_SAMPLES * POLL_MS)
+          if (mem === null && fps === null) return recent
+          return [...recent, { t, mem, fps }].slice(-MAX_SAMPLES)
+        })
+      } catch (e) {
+        if (disposed) return
+        logger.warn('analytics poll failed', e)
+        setErr(e instanceof Error ? e.message : String(e))
+        setMetrics(null)
+        setHistory([])
+      } finally {
+        pending = false
+      }
+    }
+    const first = window.setTimeout(tick, 0)
+    const timer = window.setInterval(tick, POLL_MS)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      disposed = true
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [config.paths.server_dir, paused])
 
+  const memory = history.flatMap(s => s.mem === null ? [] : [s.mem])
+  const fps = history.flatMap(s => s.fps === null ? [] : [s.fps])
   const running = metrics?.running ?? false
   const runningMaps = maps.filter((m) => m.running).length
 
@@ -114,22 +131,29 @@ export default function AnalyticsTab({ config }: { config: ServerConfig }) {
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card label="Estado" value={running ? 'RUNNING' : 'STOPPED'} sub={metrics?.process_id ? `PID ${metrics.process_id}` : 'sin proceso'} accent={running} />
-        <Card label="Memoria" value={typeof metrics?.memory_mb === 'number' ? `${metrics.memory_mb.toFixed(0)} MB` : '—'} sub="proceso ArkAscendedServer" />
-        <Card label="FPS (servidor)" value={typeof metrics?.fps === 'number' ? String(metrics.fps) : '—'} sub="del log ShooterGame" />
+        <Card label="Estado" value={!metrics ? (err ? 'Sin datos' : 'Consultando…') : running ? 'En línea' : 'Detenido'} sub={metrics?.process_id ? `PID ${metrics.process_id}` : metrics ? 'sin proceso' : '—'} accent={running} />
+        <Card label="Memoria" value={typeof metrics?.memory_mb === 'number' ? `${metrics.memory_mb.toFixed(0)} MB` : '—'} sub={memory.length ? `Pico · ${Math.max(...memory).toFixed(0)} MB` : 'Sin muestras'} />
+        <Card label="FPS (servidor)" value={typeof metrics?.fps === 'number' ? String(metrics.fps) : '—'} sub={fps.length ? `Mínimo · ${Math.min(...fps)} FPS` : 'Sin muestras'} />
         <Card label="Conexiones UDP" value={typeof metrics?.udp_conns === 'number' ? String(metrics.udp_conns) : '—'} sub="públicas del proceso" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="ark-panel rounded border border-ark-cyan/25 p-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="ark-panel graphs rounded border border-ark-cyan/25 p-4">
+          {!memory.length && !fps.length ? (
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
+              <strong className="text-ark-cyan text-sm">Sin datos de rendimiento</strong>
+              <p className="text-xs text-white/70">{err ? 'No se pudo consultar el proceso.' : !metrics ? 'Comprobando el estado del servidor…' : running ? 'El proceso aún no informa memoria ni FPS.' : 'Inicia el servidor para ver la memoria y los FPS.'}</p>
+            </div>
+          ) : <>
           <div className="text-[10px] uppercase tracking-[0.2em] text-ark-cyan/60 mb-2">Memoria (últimos {MAX_SAMPLES * POLL_MS / 60000} min)</div>
           <Sparkline samples={history.map((s) => s.mem)} stroke="#00d4ff" />
           <div className="text-[10px] uppercase tracking-[0.2em] text-ark-cyan/60 mt-3 mb-2">FPS</div>
           <Sparkline samples={history.map((s) => s.fps)} stroke="#9d4edd" />
+          </>}
         </div>
 
         <div className="ark-panel rounded border border-ark-cyan/25 p-4">
-          <div className="text-[10px] uppercase tracking-[0.2em] text-ark-cyan/60 mb-3">Instancias del cluster</div>
+          <div className="text-[10px] uppercase tracking-[0.2em] text-ark-cyan/60 mb-3 flex items-center justify-between">Instancias del clúster {page.pager}</div>
           <table className="w-full text-[12px]">
             <thead>
               <tr className="text-white/40 text-left">
@@ -138,12 +162,12 @@ export default function AnalyticsTab({ config }: { config: ServerConfig }) {
               </tr>
             </thead>
             <tbody>
-              {maps.map((m) => (
+              {maps.slice(page.start, page.end).map((m) => (
                 <tr key={m.map_index} className="border-t border-white/5">
                   <td className="py-1 text-white/80">[{m.map_index}] {m.map_label}</td>
                   <td className="py-1">
                     <span className={m.running ? 'text-ark-cyan' : 'text-white/40'}>
-                      {m.running ? '● RUNNING' : '○ stopped'}
+                      {m.running ? '● En línea' : '○ Detenido'}
                     </span>
                   </td>
                 </tr>
@@ -156,18 +180,18 @@ export default function AnalyticsTab({ config }: { config: ServerConfig }) {
         </div>
       </div>
 
-      <div className="ark-panel rounded border border-ark-cyan/25 p-4">
+      <div className="ark-panel metric-config rounded border border-ark-cyan/25 p-4">
         <div className="text-[10px] uppercase tracking-[0.2em] text-ark-cyan/60 mb-3">Configuración del perfil activo</div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-y-2 gap-x-6 text-[12px]">
-          <div><span className="text-white/40">Sesión</span><div className="text-white/85">{metrics?.session_name ?? config.identification.session_name}</div></div>
-          <div><span className="text-white/40">Máx. jugadores</span><div className="text-white/85">{metrics?.max_players ?? config.gameplay.max_players}</div></div>
-          <div><span className="text-white/40">Mods activos</span><div className="text-white/85">{metrics?.mods_count ?? config.mods.active_mods.length}</div></div>
-          <div><span className="text-white/40">Mapas</span><div className="text-white/85">{runningMaps} / {metrics?.maps_total ?? config.cluster_maps.length}</div></div>
-          <div><span className="text-white/40">Puerto juego</span><div className="text-white/85">{metrics?.game_port ?? config.network.port}</div></div>
-          <div><span className="text-white/40">Query</span><div className="text-white/85">{metrics?.query_port ?? config.network.query_port}</div></div>
-          <div><span className="text-white/40">RCON</span><div className="text-white/85">{metrics?.rcon_port ?? config.network.rcon_port}</div></div>
-          <div><span className="text-white/40">Plataforma</span><div className="text-white/85">{metrics?.server_platform ?? config.network.server_platform}</div></div>
-          <div className="col-span-2 md:col-span-4"><span className="text-white/40">Directorio</span><div className="text-white/60 truncate" title={metrics?.server_dir ?? config.paths.server_dir}>{metrics?.server_dir ?? config.paths.server_dir}</div></div>
+          <div><span className="text-white/40">Sesión</span><div className="text-white/85">{config.identification.session_name}</div></div>
+          <div><span className="text-white/40">Máx. jugadores</span><div className="text-white/85">{config.gameplay.max_players}</div></div>
+          <div><span className="text-white/40">Mods activos</span><div className="text-white/85">{config.mods.active_mods.length}</div></div>
+          <div><span className="text-white/40">Mapas</span><div className="text-white/85">{runningMaps} / {config.cluster_maps.length}</div></div>
+          <div><span className="text-white/40">Puerto de juego</span><div className="text-white/85">{config.network.port}</div></div>
+          <div><span className="text-white/40">Consulta</span><div className="text-white/85">{config.network.query_port}</div></div>
+          <div><span className="text-white/40">RCON</span><div className="text-white/85">{config.network.rcon_port}</div></div>
+          <div><span className="text-white/40">Plataforma</span><div className="text-white/85">{config.network.server_platform}</div></div>
+          <div className="col-span-2 md:col-span-4"><span className="text-white/40">Directorio</span><div className="text-white/60 truncate" title={config.paths.server_dir}>{config.paths.server_dir}</div></div>
         </div>
       </div>
     </div>

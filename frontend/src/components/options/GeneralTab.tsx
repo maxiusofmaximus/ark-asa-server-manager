@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import WindowsStartup from './WindowsStartup'
+import OptionPages from './OptionPages'
+import { useState, Children, isValidElement } from 'react'
 import { useBackupStore, type BackupScope } from '../../stores/backupStore'
 import { useConfigStore, type ConfigStore } from '../../stores/configStore'
 import { useShallow } from 'zustand/react/shallow'
@@ -32,25 +34,26 @@ export default function GeneralTab() {
       config:   s.config,
       updateNetwork: (patch: Partial<NonNullable<typeof s.config>['network']>) => {
         if (!s.config) return
-        s.setConfig({ ...s.config, network: { ...s.config.network, ...patch } })
+        s.updateConfig({ network: { ...s.config.network, ...patch } })
       },
       updateAdvanced: (patch: Partial<NonNullable<typeof s.config>['advanced']>) => {
         if (!s.config) return
-        s.setConfig({ ...s.config, advanced: { ...s.config.advanced, ...patch } })
+        s.updateConfig({ advanced: { ...s.config.advanced, ...patch } })
       },
     })),
   )
   const { tk } = useI18n()
 
-  return (
+  const [selected, select] = useState('')
+  const sections = (
     <>
       <Section title={tk('section_language', 'Language')}>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="language-list grid grid-cols-2 gap-2">
           {LANGUAGES.map((lang) => (
             <button
               key={lang.code}
               onClick={() => store.setLanguage(lang.code)}
-              className="rounded-md p-2.5 text-left transition-all flex items-center gap-2"
+              aria-pressed={store.language === lang.code} className="rounded-md p-2.5 text-left transition-all flex items-center gap-2"
               style={{
                 background: store.language === lang.code ? 'rgba(0,200,255,0.1)' : 'rgba(255,255,255,0.03)',
                 border: `1px solid ${store.language === lang.code ? 'rgba(0,200,255,0.5)' : 'rgba(255,255,255,0.07)'}`,
@@ -59,7 +62,7 @@ export default function GeneralTab() {
               <span className="text-xs font-semibold" style={{ color: store.language === lang.code ? 'rgba(0,200,255,0.9)' : 'rgba(255,255,255,0.45)' }}>
                 {lang.native}
               </span>
-              {lang.native !== lang.label && (
+              {lang.native !== lang.label && store.language !== 'es' && (
                 <span className="text-[10px]" style={{ color: store.language === lang.code ? 'rgba(0,200,255,0.5)' : 'rgba(255,255,255,0.2)' }}>
                   {lang.label}
                 </span>
@@ -252,13 +255,20 @@ export default function GeneralTab() {
         </div>
       </Section>
 
-      <Section title={tk('section_close_behavior', 'Close Behavior')}>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-ark-cyan/80 text-sm">{tk('minimize_tray_title', 'Minimize to system tray')}</p>
-            <p className="text-ark-cyan/40 text-xs mt-0.5">{tk('minimize_tray_desc', 'When closing the window, the app minimizes to the system tray.')}</p>
-          </div>
-          <Toggle value={store.minimizeToTray} onChange={store.setMinimizeToTray} />
+      <Section title={tk('section_close_behavior', 'Startup and closing')}>
+        <WindowsStartup />
+        <div className="close-options" role="radiogroup" aria-label={tk('section_close_behavior', 'Close behavior')}>
+          {[true, false].map(tray => (
+            <label key={String(tray)}>
+              <input type="radio" name="close-action" checked={store.minimizeToTray === tray}
+                onChange={() => store.setMinimizeToTray(tray)} />
+              <span>
+                <strong>{tray ? tk('minimize_tray_title', 'Minimize to system tray') : tk('exit_manager', 'Exit the manager')}</strong>
+                <small>{tray ? tk('minimize_tray_desc', 'Click the tray icon to restore the window.') :
+                  tk('exit_manager_desc', 'The X exits the manager and removes its tray icon.')}</small>
+              </span>
+            </label>
+          ))}
         </div>
       </Section>
 
@@ -335,6 +345,20 @@ export default function GeneralTab() {
       </Section>
     </>
   )
+  const items = Children.toArray(sections.props.children)
+    .filter(item => isValidElement<{ title: string }>(item))
+  const current = items.find(item => item.props.title === selected) ?? items[0]
+  return (
+    <div className="options-sections">
+      <nav aria-label="Preferencias generales">
+        {items.map(item => (
+          <button key={item.props.title} onClick={() => select(item.props.title)}
+            aria-current={current === item ? 'page' : undefined}>{item.props.title}</button>
+        ))}
+      </nav>
+      <OptionPages key={current?.key}>{current}</OptionPages>
+    </div>
+  )
 }
 
 /**
@@ -389,11 +413,11 @@ function UpdateNowCard() {
         <div>
           <p className="text-ark-cyan/85 font-semibold">
             <span className="mr-1">{dot}</span>
-            {tk('version_status', label)}
+            {tk('version_' + status, label)}
           </p>
           <p className="text-ark-cyan/40 text-xs font-mono">
             {local  && <>local <span style={{ color }}>v{local}</span>&nbsp;·&nbsp;</>}
-            {latest && <>latest <span style={{ color }}>v{latest}</span></>}
+            {latest && <>{tk('latest_build','Latest')} <span style={{ color }}>v{latest}</span></>}
             {!local && !latest && (tk('version_unknown_desc', 'SteamCMD did not report a buildid. Is SteamCMD installed at the configured path?'))}
           </p>
         </div>
@@ -442,27 +466,27 @@ function StackOverridesRow() {
       overrides: s.config?.advanced?.item_stack_overrides ?? {},
       updateAdvanced: (patch: Partial<NonNullable<typeof s.config>['advanced']>) => {
         if (!s.config) return
-        s.setConfig({ ...s.config, advanced: { ...s.config.advanced, ...patch } })
+        s.updateConfig({ advanced: { ...s.config.advanced, ...patch } })
       },
     })),
   )
 
   const PRESETS: { key: string; label: string; default_qty: number }[] = [
-    { key: 'PrimalItemConsumable_RawMeat_C',        label: 'Raw Meat',          default_qty: 200 },
-    { key: 'PrimalItemConsumable_RawPrimeMeat_C',   label: 'Raw Prime Meat',    default_qty: 600 },
-    { key: 'PrimalItemConsumable_CookedMeat_C',     label: 'Cooked Meat',       default_qty: 200 },
-    { key: 'PrimalItemConsumable_CookedPrimeMeat_C',label: 'Cooked Prime Meat', default_qty: 600 },
-    { key: 'PrimalItemConsumable_Hide_C',           label: 'Hide',              default_qty: 500 },
-    { key: 'PrimalItemResource_Stone_C',            label: 'Stone',             default_qty: 500 },
-    { key: 'PrimalItemResource_Wood_C',             label: 'Wood',              default_qty: 500 },
-    { key: 'PrimalItemResource_Thatch_C',           label: 'Thatch',            default_qty: 500 },
-    { key: 'PrimalItemResource_Metal_C',            label: 'Metal',             default_qty: 500 },
-    { key: 'PrimalItemResource_Obsidian_C',         label: 'Obsidian',          default_qty: 300 },
-    { key: 'PrimalItemResource_Crystal_C',          label: 'Crystal',           default_qty: 300 },
-    { key: 'PrimalItemResource_Flint_C',            label: 'Flint',             default_qty: 500 },
-    { key: 'PrimalItemConsumable_Berry_Base_C',     label: 'Berries',           default_qty: 500 },
-    { key: 'PrimalItemConsumable_Veggie_Base_C',    label: 'Vegetables',        default_qty: 500 },
-    { key: 'PrimalItemConsumable_Meat_Base_C',      label: 'Meat (any)',        default_qty: 200 },
+    { key: 'PrimalItemConsumable_RawMeat_C',        label: tk('item_RawMeat', 'Raw Meat'),          default_qty: 200 },
+    { key: 'PrimalItemConsumable_RawPrimeMeat_C',   label: tk('item_RawPrimeMeat', 'Raw Prime Meat'),    default_qty: 600 },
+    { key: 'PrimalItemConsumable_CookedMeat_C',     label: tk('item_CookedMeat', 'Cooked Meat'),       default_qty: 200 },
+    { key: 'PrimalItemConsumable_CookedPrimeMeat_C', label: tk('item_CookedPrimeMeat', 'Cooked Prime Meat'), default_qty: 600 },
+    { key: 'PrimalItemConsumable_Hide_C',           label: tk('item_Hide', 'Hide'),              default_qty: 500 },
+    { key: 'PrimalItemResource_Stone_C',            label: tk('item_Stone', 'Stone'),             default_qty: 500 },
+    { key: 'PrimalItemResource_Wood_C',             label: tk('item_Wood', 'Wood'),              default_qty: 500 },
+    { key: 'PrimalItemResource_Thatch_C',           label: tk('item_Thatch', 'Thatch'),            default_qty: 500 },
+    { key: 'PrimalItemResource_Metal_C',            label: tk('item_Metal', 'Metal'),             default_qty: 500 },
+    { key: 'PrimalItemResource_Obsidian_C',         label: tk('item_Obsidian', 'Obsidian'),          default_qty: 300 },
+    { key: 'PrimalItemResource_Crystal_C',          label: tk('item_Crystal', 'Crystal'),           default_qty: 300 },
+    { key: 'PrimalItemResource_Flint_C',            label: tk('item_Flint', 'Flint'),             default_qty: 500 },
+    { key: 'PrimalItemConsumable_Berry_Base_C',     label: tk('item_Berry_Base', 'Berries'),           default_qty: 500 },
+    { key: 'PrimalItemConsumable_Veggie_Base_C',    label: tk('item_Veggie_Base', 'Vegetables'),        default_qty: 500 },
+    { key: 'PrimalItemConsumable_Meat_Base_C',      label: tk('item_Meat_Base', 'Meat (any)'),        default_qty: 200 },
   ]
 
   const updateQty = (key: string, value: number) => {
@@ -516,7 +540,7 @@ function StackOverridesRow() {
       {Object.keys(cfg.overrides).length > 0 && (
         <div className="mt-2 rounded-md p-2" style={{ border: '1px solid rgba(0,200,255,0.15)' }}>
           <p className="text-ark-cyan/55 text-[10px] font-bold tracking-widest uppercase mb-1">
-            {Object.keys(cfg.overrides).length} override{Object.keys(cfg.overrides).length === 1 ? '' : 's'} activas
+            {Object.keys(cfg.overrides).length} límites personalizados
           </p>
           <div className="space-y-1">
             {Object.entries(cfg.overrides)
@@ -541,7 +565,7 @@ function StackOverridesRow() {
                     <button
                       onClick={() => updateQty(cls, 0)}
                       className="text-ark-cyan/45 hover:text-rose-400 text-[11px]"
-                      title="Quitar override"
+                      title="Quitar límite"
                     >×</button>
                   </div>
                 )
@@ -621,8 +645,8 @@ function DiagRepairCard() {
         repair,
       })
       setReport(r)
-    } catch (e: any) {
-      setErrMsg(typeof e === 'string' ? e : (e?.message ?? String(e)))
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : String(e))
     } finally {
       setBusyDiag(false); setBusyRepair(false)
     }
@@ -698,7 +722,7 @@ function DiagRepairCard() {
                       .replace('{{bad}}', String(badCount))
             })()}
           </p>
-          <pre className="text-[10px] bg-black/40 text-ark-cyan/70 p-3 rounded font-mono max-h-72 overflow-y-auto whitespace-pre-wrap leading-tight border border-ark-cyan/5">
+          <pre className="text-[10px] bg-black/40 text-ark-cyan/70 p-3 rounded font-mono whitespace-pre-wrap break-words leading-tight border border-ark-cyan/5">
 {report.checks.map(c => {
   const icon = STATUS_ICON[c.status] ?? '?'
   const repairedLabel = c.repaired ? `     ↳ ${tk('diag_fixed_marker', '(fixed)')}\n` : ''

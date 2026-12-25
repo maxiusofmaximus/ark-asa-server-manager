@@ -23,7 +23,7 @@ fn esc(s: &str) -> String {
 /// Render the full exposition text (ASCII, `text/plain; version=0.0.4`).
 pub async fn render() -> String {
     let mut out = String::new();
-    out.push_str("# HELP arkasa_info Static information about the ARK ASA Config Manager.\n");
+    out.push_str("# HELP arkasa_info Static information about the ARK ASA Server Manager.\n");
     out.push_str("# TYPE arkasa_info gauge\n");
     out.push_str(&format!(
         "arkasa_info{{version=\"{}\"}} 1\n",

@@ -1,95 +1,79 @@
-/**
- * useTauriEvents
- *
- * Wires Tauri window/tray lifecycle events:
- *   - onCloseRequested: save config, then hide or destroy based on minimizeToTray
- *   - tray-quit:        save config and exit cleanly
- *
- * Both use a ref to the latest config so they always see the current value
- * without re-registering the listener on every config change.
- */
 import { useEffect, useRef } from 'react'
-import { invoke } from '../services/tauri'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { logger } from '../services/logger'
 import type { ServerConfig } from '../types'
 
 interface Options {
   config:           ServerConfig | null
   minimizeToTray:   boolean
+  onError: (message: string) => void
   /** Called when a dormant map receives a connection attempt and ARK starts. */
   onDemandWaking?:  (map: string) => void
   /** Called when a dormant map's ARK has finished loading and is ready. */
   onDemandReady?:   (map: string) => void
 }
 
-export function useTauriEvents({ config, minimizeToTray, onDemandWaking, onDemandReady }: Options): void {
-  const configRef        = useRef(config)
-  const minimizeRef      = useRef(minimizeToTray)
+export function useTauriEvents(options: Options): void {
+  const current = useRef(options)
+  current.current = options
+  const ready = useRef(false)
 
-  // Keep refs current without re-running the effects below
-  useEffect(() => { configRef.current = config },        [config])
-  useEffect(() => { minimizeRef.current = minimizeToTray }, [minimizeToTray])
-
-  // Sync minimize-to-tray preference to Rust
+  // Register once. The native window owns CloseRequested, including during startup.
   useEffect(() => {
-    invoke('set_minimize_to_tray', { enabled: minimizeToTray }).catch(() => {})
+    if (!('__TAURI_INTERNALS__' in window)) return
+    let disposed = false
+    let exiting = false
+    const cleanup: Array<() => void> = []
+    function track(unlisten: () => void) {
+      if (disposed) unlisten()
+      else cleanup.push(unlisten)
+    }
+
+    listen('tray-quit', async () => {
+      if (disposed || exiting) return
+      exiting = true
+      try {
+        await invoke('quit_app', { config: current.current.config })
+      } catch (error) {
+        exiting = false
+        logger.warn('Exit failed', error)
+        current.current.onError('No se pudo guardar al salir. El gestor sigue abierto. ' + String(error))
+      }
+    }).then(unlisten => {
+      track(unlisten)
+      if (disposed) return
+      ready.current = true
+      return invoke('set_minimize_to_tray', {
+        enabled: current.current.minimizeToTray, listenerReady: true,
+      })
+    }).catch(error => {
+      logger.warn('Tray setup failed', error)
+      current.current.onError('No se pudo configurar el cierre del gestor.')
+    })
+
+    listen<string>('on-demand-waking', ev => current.current.onDemandWaking?.(ev.payload))
+      .then(track).catch(error => logger.warn('Wake listener failed', error))
+    listen<string>('on-demand-ready', ev => current.current.onDemandReady?.(ev.payload))
+      .then(track).catch(error => logger.warn('Ready listener failed', error))
+
+    return () => {
+      disposed = true
+      if (ready.current) {
+        ready.current = false
+        void invoke('set_minimize_to_tray', { enabled: true, listenerReady: false })
+          .catch(error => logger.warn('Tray cleanup failed', error))
+      }
+      cleanup.forEach(unlisten => unlisten())
+    }
+  }, [])
+
+  const { minimizeToTray } = options
+  useEffect(() => {
+    if (!ready.current) return
+    void invoke('set_minimize_to_tray', { enabled: minimizeToTray }).catch(error => {
+      logger.warn('Tray preference failed', error)
+      current.current.onError('No se pudo aplicar la preferencia de cierre.')
+    })
   }, [minimizeToTray])
-
-  // Save config when the window close button is pressed
-  useEffect(() => {
-    let unlisten: (() => void) | undefined
-    import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
-      getCurrentWindow()
-        .onCloseRequested(async (event) => {
-          event.preventDefault()
-          const cfg = configRef.current
-          if (cfg) {
-            try { await invoke('save_config', { config: cfg }) }
-            catch (err) { logger.warn('Close-save failed', err) }
-          }
-          if (minimizeRef.current) {
-            await getCurrentWindow().hide()
-          } else {
-            await getCurrentWindow().destroy()
-          }
-        })
-        .then((fn) => { unlisten = fn })
-    }).catch(() => { /* not in Tauri */ })
-    return () => unlisten?.()
-  }, [])  
-
-  // Save config when "Salir" is chosen from the tray menu
-  useEffect(() => {
-    let unlisten: (() => void) | undefined
-    import('@tauri-apps/api/event').then(({ listen }) => {
-      listen('tray-quit', async () => {
-        const cfg = configRef.current
-        if (cfg) {
-          try { await invoke('save_config', { config: cfg }) } catch {}
-        }
-        await invoke('quit_app')
-      }).then((fn) => { unlisten = fn })
-    }).catch(() => {})
-    return () => unlisten?.()
-  }, [])  
-
-  // On-demand stub events: notify the frontend when a sleeping map is waking or ready.
-  const wakingRef = useRef(onDemandWaking)
-  const readyRef  = useRef(onDemandReady)
-  useEffect(() => { wakingRef.current = onDemandWaking }, [onDemandWaking])
-  useEffect(() => { readyRef.current  = onDemandReady  }, [onDemandReady])
-
-  useEffect(() => {
-    const unlistens: Array<() => void> = []
-    import('@tauri-apps/api/event').then(({ listen }) => {
-      listen<string>('on-demand-waking', (ev) => {
-        wakingRef.current?.(ev.payload)
-      }).then((fn) => unlistens.push(fn))
-
-      listen<string>('on-demand-ready', (ev) => {
-        readyRef.current?.(ev.payload)
-      }).then((fn) => unlistens.push(fn))
-    }).catch(() => {})
-    return () => unlistens.forEach((fn) => fn())
-  }, [])  
 }

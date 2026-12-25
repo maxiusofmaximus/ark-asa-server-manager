@@ -1,11 +1,11 @@
 [package]
 name = "ark-core"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2021"
 rust-version = "1.80"
 authors = ["MaxiusOfMaximus"]
 license = "MIT"
-description = "Platform-agnostic core of the ARK ASA Configuration Manager (config schema, TOML/INI, profiles, validation)."
+description = "Platform-agnostic core of the ARK ASA Server Manager (config schema, TOML/INI, profiles, validation)."
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }

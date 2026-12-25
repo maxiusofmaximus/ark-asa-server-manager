@@ -1,3 +1,8 @@
+#[cfg(windows)]
+mod mod_container;
+#[cfg(windows)]
+pub mod mod_install;
+pub mod mod_guard;
 pub mod diagnostics;
 pub mod installer;
 pub mod labels;

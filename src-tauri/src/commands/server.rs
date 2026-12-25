@@ -23,7 +23,7 @@ use tauri::{Manager, Emitter};
 #[tauri::command]
 pub async fn server_status() -> std::result::Result<serde_json::Value, String> {
     let running = is_server_running().await;
-    let pid = ark_process_pid().await;
+    let pid = ark_process().await.map(|p| p.0);
     Ok(json!({
         "running":        running,
         "process_id":     pid,
@@ -60,12 +60,13 @@ pub async fn get_server_logs(app: tauri::AppHandle, lines: Option<i32>) -> std::
 /// Gather the runtime metrics for one config. No Tauri handle is needed, so
 /// the Prometheus exporter (plain axum handler) can reuse this exact logic.
 pub(crate) async fn metrics_for_config(config: &ServerConfig) -> serde_json::Value {
-    let pid = ark_process_pid().await;
+    let process = ark_process().await;
+    let pid = process.map(|p| p.0);
     let (memory_mb, network) = match pid {
         Some(p) => {
             #[cfg(windows)]
             let (mem, net) = (
-                process_memory_mb_windows(p).await,
+                process.and_then(|p| p.1),
                 public_network_conn_count(p).await,
             );
             #[cfg(not(windows))]
@@ -81,10 +82,12 @@ pub(crate) async fn metrics_for_config(config: &ServerConfig) -> serde_json::Val
     // FPS must be scraped from the latest ShooterGame.log line containing
     // "Stat FPS" (ARK writes one of these frames every ~1 second when a
     // player is connected; absent logs ⇒ not yet measured).
-    let fps = backup::read_server_log(config.paths.server_dir.clone(), None, 4000)
+    let fps = if pid.is_some() {
+        backup::read_server_log(config.paths.server_dir.clone(), None, 4000)
         .await
         .ok()
-        .and_then(|lines| extract_last_stat_fps(&lines));
+        .and_then(|lines| extract_last_stat_fps(&lines))
+    } else { None };
 
     // Config-derived context so the analytics dashboard can render the
     // "what am I running" panel without a second round-trip.
@@ -131,7 +134,7 @@ pub(crate) async fn metrics_from_env() -> Option<serde_json::Value> {
     Some(metrics_for_config(&config).await)
 }
 
-async fn ark_process_pid() -> Option<u32> {
+async fn ark_process() -> Option<(u32, Option<f64>)> {
     #[cfg(windows)]
     let out = {
         use tokio::process::Command;
@@ -153,43 +156,33 @@ async fn ark_process_pid() -> Option<u32> {
             .ok()?
     };
     let text = String::from_utf8_lossy(&out.stdout);
-    for line in text.lines() {
-        // Win CSV row: "ArkAscendedServer.exe","12345","Console","1","512,345 K"
-        let mut fields = line.split('"').filter(|f| !f.trim().is_empty());
-        let _image = fields.next()?;
-        let pid = fields.next()?.trim().parse().ok()?;
-        return Some(pid);
+    #[cfg(windows)]
+    { text.lines().find_map(parse_ark_task) }
+    #[cfg(not(windows))]
+    { text.lines().find_map(|line| Some((line.split_whitespace().next()?.parse().ok()?, None))) }
+}
+
+// tasklist quotes CSV fields, including the localized thousands separators.
+#[cfg(any(windows, test))]
+fn parse_ark_task(row: &str) -> Option<(u32, Option<f64>)> {
+    let mut fields = row.trim().trim_matches('"').split("\",\"");
+    if !fields.next()?.eq_ignore_ascii_case("ArkAscendedServer.exe") { return None; }
+    let pid = fields.next()?.parse().ok()?;
+    let mb = fields.nth(2).and_then(|field| {
+        let digits: String = field.chars().filter(char::is_ascii_digit).collect();
+        digits.parse::<u64>().ok().map(|kb| kb as f64 / 1024.0)
+    });
+    Some((pid, mb))
+}
+
+#[test]
+fn tasklist_handles_localized_memory_and_absent_process() {
+    for memory in ["1,024 K", "1.024 KB", "1 024 K"] {
+        let row = format!(r#""ArkAscendedServer.exe","83","Console","1","{}""#, memory);
+        assert_eq!(parse_ark_task(&row), Some((83, Some(1.0))));
     }
-    None
+    assert_eq!(parse_ark_task("INFO: no tasks"), None);
 }
-
-// CPU% would require diff'd sample of (KernelTime + UserTime) over Δt —
-// meaningful accuracy needs two tasklist calls separated by 500–1000 ms,
-// which makes the response path async-block-suspending and is a non-trivial
-// addition.  Tracked here as future work; the UI must not paint a phantom
-// 0 for "missing" CPU%, so we omit the field entirely when not sampled.
-
-#[cfg(windows)]
-async fn process_memory_mb_windows(_pid: u32) -> Option<f64> {
-    use tokio::process::Command;
-    use std::os::windows::process::CommandExt;
-    let out = Command::new("tasklist")
-        .args(["/FI", "IMAGENAME eq ArkAscendedServer.exe", "/FO", "CSV", "/NH"])
-        .creation_flags(0x08000000)
-        .output()
-        .await
-        .ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    // CSV layout: "ImageName","PID","SessionName","Session#","MemUsage"
-    // MemUsage ends with ",<digit> K" or ",<digit>,<digit> K".
-    let row = text.lines().next()?;
-    let last = row.split(',').last()?; // "<number> K"
-    let num = last.trim().trim_end_matches('K').trim();
-    num.parse::<u64>().ok().map(|kb| (kb as f64) / 1024.0)
-}
-
-#[cfg(not(windows))]
-async fn process_memory_mb_windows(_pid: u32) -> Option<f64> { None }
 
 #[cfg(windows)]
 async fn public_network_conn_count(_pid: u32) -> Option<usize> {
@@ -366,11 +359,12 @@ pub async fn read_remote_buildid(steam_cmd_dir: &str) -> std::result::Result<Opt
 
 #[tauri::command]
 pub async fn start_server(config: ServerConfig, cluster_delay_sec: Option<u64>) -> std::result::Result<String, String> {
+    crate::ark::mod_guard::prepare_launch(&config.paths.ark_exe(), &config.mods.active_mods).await?;
     crate::events::emit_lifecycle_phase("starting");
     let maps       = config.effective_maps();
     let is_cluster = maps.len() > 1;
     let exe        = config.paths.ark_exe();
-    let failover_enabled = config.network.cluster_failover_enabled;
+    let failover_enabled = config.network.cluster_failover_enabled && !config.network.fixed_port_assignment_per_map;
     let failover_timeout = config.network.cluster_failover_timeout_sec.clamp(5, 600);
     let mut launched: Vec<String> = Vec::with_capacity(maps.len());
 
@@ -413,7 +407,7 @@ pub async fn start_server(config: ServerConfig, cluster_delay_sec: Option<u64>) 
         }
 
         let args = build_launch_args(&config, &map, instance_idx);
-        let (game_port, _, _, _) = config.network.ports_for_index(instance_idx);
+        let (game_port, _, _, _) = instance_ports(&config, &map, instance_idx);
 
         let mut cmd = Command::new(&exe);
         cmd.arg(&args.url_params);
@@ -456,14 +450,15 @@ pub async fn start_server(config: ServerConfig, cluster_delay_sec: Option<u64>) 
     }
 }
 
-/// Graceful shutdown via RCON (saveworld → doexit), then a guaranteed
-/// `taskkill /F /IM` net. The net always runs — even on RCON success —
-/// because `doexit` on a heavily-modded or frozen instance can leave
-/// the ArkAscendedServer.exe window hanging. The /F + /IM combo matches
-/// the operator's expected behaviour: "Stop cierra el server, no solo
-/// les dice que se apaguen".
-///
-/// Returns a human-readable summary per cluster instance.
+fn instance_ports(config: &ServerConfig, map: &str, index: usize) -> (u16, u16, u16, u16) {
+    if config.network.fixed_port_assignment_per_map {
+        config.network.ports_for_map_id(map)
+    } else {
+        config.network.ports_for_index(index)
+    }
+}
+
+// Never kill by executable name. Other profiles may share the ARK binary.
 #[tauri::command]
 pub async fn stop_server(config: ServerConfig) -> std::result::Result<String, String> {
     crate::events::emit_lifecycle_phase("stopping");
@@ -474,7 +469,7 @@ pub async fn stop_server(config: ServerConfig) -> std::result::Result<String, St
     let mut failed:   Vec<String> = vec![];
 
     for (i, map) in maps.iter().enumerate() {
-        let (_, _, _, rcon_port) = config.network.ports_for_index(i);
+        let (_, _, _, rcon_port) = instance_ports(&config, map, i);
         let label  = crate::ark::map_key_stem(map);
         let client = RconClient::new(rcon_port, password.as_str());
 
@@ -490,26 +485,10 @@ pub async fn stop_server(config: ServerConfig) -> std::result::Result<String, St
         }
     }
 
-    // Small extra grace so `doexit` has time to settle before we apply
-    // the safety net kill. If the operator already saw the saveworld
-    // burst in logs, the kill should hit clean windows.
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-
-    // Always run as a safety net, even when RCON succeeded — the ARK
-    // binary's window can stick open even after a clean `doexit`.
-    if let Err(e) = RconClient::force_kill_image().await {
-        log::warn!("taskkill safety-net failed: {}", e);
-    }
-
     if !failed.is_empty() {
-        log::warn!("Falling back to taskkill for: {:?}", failed);
+        return Err(format!("No se pudo confirmar el cierre por RCON de {}", failed.join(", ")));
     }
-
-    Ok(match (graceful.is_empty(), failed.is_empty()) {
-        (true, _)   => "Servidor detenido (taskkill forzado, sin respuesta RCON)".to_string(),
-        (_, true)   => format!("Servidor detenido correctamente (saveworld + doexit + taskkill): {}", graceful.join(", ")),
-        _           => format!("RCON OK: {} | RCON falló (se aplicó taskkill): {}", graceful.join(", "), failed.join(", ")),
-    })
+    Ok(format!("Cierre solicitado por RCON para {}", graceful.join(", ")))
 }
 
 #[tauri::command]
@@ -643,46 +622,6 @@ pub async fn wait_for_udp_bind(port: u16, max_seconds: u64) -> bool {
     false
 }
 
-#[cfg(windows)]
-pub fn kill_process_on_port(port: u16) -> std::result::Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    let mut cmd = Command::new("netstat");
-    cmd.args(["-ano"]);
-    cmd.creation_flags(0x08000000);
-    let output = cmd.output().map_err(|e| e.to_string())?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    let port_needle = format!(":{}", port);
-    for line in text.lines() {
-        if line.contains(&port_needle) && line.contains("LISTENING") {
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            if let Some(pid_str) = parts.last() {
-                let mut kill = Command::new("taskkill");
-                kill.args(["/F", "/PID", pid_str]);
-                kill.creation_flags(0x08000000);
-                kill.output().map_err(|e| e.to_string())?;
-                return Ok(());
-            }
-        }
-    }
-    Err(format!("No process listening on port {}", port))
-}
-
-#[cfg(not(windows))]
-pub fn kill_process_on_port(port: u16) -> std::result::Result<(), String> {
-    let port_str = port.to_string();
-    let output = Command::new("fuser")
-        .args([&port_str, "/tcp"])
-        .output()
-        .map_err(|e| e.to_string())?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    if let Some(pid_str) = stdout.split_whitespace().next() {
-        let mut kill = Command::new("kill");
-        kill.arg("-9").arg(pid_str);
-        kill.output().map_err(|e| e.to_string())?;
-        return Ok(());
-    }
-    Err(format!("No process listening on port {}", port))
-}
 
 #[tauri::command]
 pub async fn get_cluster_instance_status(config: ServerConfig) -> std::result::Result<Vec<MapInstanceStatus>, String> {
@@ -737,6 +676,7 @@ pub async fn start_server_instance(
     config: ServerConfig,
     map_index: usize,
 ) -> std::result::Result<String, String> {
+    crate::ark::mod_guard::prepare_launch(&config.paths.ark_exe(), &config.mods.active_mods).await?;
     crate::events::emit_lifecycle_phase("starting");
     let maps = config.effective_maps();
     if map_index >= maps.len() {
@@ -751,7 +691,7 @@ pub async fn start_server_instance(
     };
     let exe = config.paths.ark_exe();
     let args = build_launch_args(&config, &map, map_index);
-    let (game_port, _peer_port, _query_port, _rcon_port) = config.network.ports_for_index(map_index);
+    let (game_port, _peer_port, _query_port, _rcon_port) = instance_ports(&config, &map, map_index);
 
     // Anti double-start guard.
     // ARK binds **UDP** game + query, not TCP. is_tcp_port_open was yielding
@@ -801,35 +741,13 @@ pub async fn stop_server_instance(config: ServerConfig, map_index: usize) -> std
     let map_id = maps[map_index].clone();
     let label = crate::ark::map_label(&map_id);
     let password = &config.identification.admin_password;
-    let (_, _, _, rcon_port) = config.network.ports_for_index(map_index);
+    let (_, _, _, rcon_port) = instance_ports(&config, &map_id, map_index);
     let client = RconClient::new(rcon_port, password.as_str());
 
-    let rcon_result = client.graceful_shutdown().await;
-    match rcon_result {
-        Ok(()) => {
-            log::info!("RCON graceful shutdown OK for {} (port {})", label, rcon_port);
-            // Safety-net sleep so `doexit` can settle, then a guaranteed
-            // taskkill so the operator never sees a stuck .exe window.
-            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-            if let Err(e) = RconClient::force_kill_image().await {
-                log::warn!("[{}] safety-net taskkill failed: {}", label, e);
-            }
-            Ok(format!("{} detenido correctamente (saveworld + doexit + taskkill)", label))
-        }
-        Err(e) => {
-            log::warn!("RCON shutdown failed for {} (port {}): {}", label, rcon_port, e);
-            // RCON failed entirely — kill by port (laser-targeted) plus
-            // the image-wide safety net so the operator always gets a
-            // closed window even on a frozen instance.
-            let port_kill = kill_process_on_port(rcon_port);
-            let _ = RconClient::force_kill_image().await;
-            if let Err(kill_err) = port_kill {
-                Err(format!("RCON failed ({}) and could not kill process: {}", e, kill_err))
-            } else {
-                Ok(format!("{} detenido (sin respuesta RCON — kill forzado: puerto {} + imagen)", label, rcon_port))
-            }
-        }
-    }
+    client.graceful_shutdown().await.map_err(|e| {
+        format!("No se pudo confirmar el cierre de {} por RCON ({}): {}", label, rcon_port, e)
+    })?;
+    Ok(format!("Cierre solicitado para {}", label))
 }
 
 // ── Raw config file I/O ─────────────────────────────────────────────────────
@@ -860,6 +778,7 @@ pub fn merge_config_from_ini(config: ServerConfig, ini_content: String) -> std::
 
 #[tauri::command]
 pub async fn restart_server(config: ServerConfig, cluster_delay_sec: Option<u64>) -> std::result::Result<String, String> {
+    crate::ark::mod_guard::prepare_launch(&config.paths.ark_exe(), &config.mods.active_mods).await?;
     crate::events::emit_lifecycle_phase("starting");
     #[cfg(windows)]
     {

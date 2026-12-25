@@ -7,7 +7,7 @@ interface WorldAdvancedTabProps {
   config: ServerConfig
 }
 
-export default function WorldAdvancedTab({ config }: WorldAdvancedTabProps) {
+export default function useWorldAdvancedTab({ config }: WorldAdvancedTabProps) {
   const updateWorld = useConfigUpdate('world')
   const updateMult = useConfigUpdate('multipliers')
 
@@ -180,27 +180,15 @@ export default function WorldAdvancedTab({ config }: WorldAdvancedTabProps) {
     },
   ]
 
-  return (
-    <div className="px-8 py-6">
-      <div className="grid grid-cols-3 gap-4">
-        {[col1, col2, col3].map((col, ci) => (
-          <div key={ci} className="ark-panel rounded-lg overflow-hidden">
-            <div className="ark-scroll overflow-y-auto max-h-[calc(100vh-280px)]">
-              {col.map((s, i) => (
-                <SettingRow
-                  key={i}
-                  label={s.label}
-                  value={s.value}
-                  type={s.type}
-                  onChange={s.onChange as any}
-                  step={(s as any).step}
-                  testId={`world-adv-${s.label.toLowerCase().replace(/ /g, '-')}`}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
+  return [...col1, ...col2, ...col3].map((s, i) => (
+    <SettingRow
+      key={i}
+      label={s.label}
+      value={s.value}
+      type={s.type}
+      onChange={s.onChange as any}
+      step={(s as any).step}
+      testId={`world-adv-${s.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

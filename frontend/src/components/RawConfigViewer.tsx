@@ -1,3 +1,5 @@
+import TextPages from './options/TextPages'
+import OptionPages from './options/OptionPages'
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import type { ServerConfig } from '../types'
 import { invoke } from '../services/tauri'
@@ -188,10 +190,8 @@ export default function RawConfigViewer({ config, onConfigSaved }: RawConfigView
 
   const q = search.trim().toLowerCase()
   const lines = useMemo(() => displayContent.split('\n'), [displayContent])
-  const matchCount = useMemo(
-    () => (q ? lines.filter((l) => l.toLowerCase().includes(q)).length : 0),
-    [lines, q]
-  )
+  const matches = useMemo(() => lines.flatMap((line, i) =>
+    !q || line.toLowerCase().includes(q) ? [{ line, i }] : []), [lines, q])
 
   const handleCopy = () => {
     navigator.clipboard.writeText(displayContent)
@@ -205,7 +205,11 @@ export default function RawConfigViewer({ config, onConfigSaved }: RawConfigView
     <div className="flex flex-col gap-3 h-full" onKeyDown={handleKeyDown}>
       {/* Sub-tab bar */}
       <div className="flex gap-1 flex-wrap items-center">
-        {allTabs.map((t) => (
+        {allTabs.length > 5 ? (
+          <select aria-label={tk('config_file','Configuration file')} value={activeTab} onChange={e => setActiveTab(e.target.value)}>
+            {allTabs.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        ) : allTabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
@@ -316,30 +320,17 @@ export default function RawConfigViewer({ config, onConfigSaved }: RawConfigView
           onCancel={handleCancelEdit}
         />
       ) : editMode === 'raw' ? (
-        <textarea
-          value={text}
-          onChange={(e) => commit(e.target.value)}
-          className="flex-1 w-full font-mono text-[11px] leading-relaxed rounded-lg p-3 resize-none focus:outline-none"
-          style={{
-            background: 'rgba(0,0,0,0.35)',
-            border: '1px solid rgba(0,200,255,0.25)',
-            color: 'rgba(180,220,255,0.85)',
-            minHeight: 'calc(90vh - 320px)',
-            maxHeight: 'calc(90vh - 320px)',
-          }}
-          spellCheck={false}
-        />
+        <TextPages value={text} onChange={commit} />
       ) : (
         <div
-          className="flex-1 overflow-y-auto font-mono text-[11px] leading-relaxed rounded-lg"
+          className="file-view"
           style={{
             background: 'rgba(0,0,0,0.35)',
             border: '1px solid rgba(0,200,255,0.12)',
-            maxHeight: 'calc(90vh - 260px)',
           }}
         >
-          <div className="p-3 space-y-0">
-            {lines.map((line, i) => {
+          <OptionPages key={activeTab + q}>
+            {matches.map(({ line, i }) => {
               const isMatch = q && line.toLowerCase().includes(q)
               const isComment = line.trimStart().startsWith(';') || line.trimStart().startsWith('#')
               const isSection = line.startsWith('[')
@@ -372,11 +363,11 @@ export default function RawConfigViewer({ config, onConfigSaved }: RawConfigView
                 </div>
               )
             })}
-          </div>
+          </OptionPages>
         </div>
       )}
 
-      {q && !isEditing && matchCount === 0 && (
+      {q && !isEditing && matches.length === 0 && (
         <p className="text-ark-cyan/30 text-xs text-center py-1">
           Sin resultados para "{search}" en {activeLabel}
         </p>

@@ -37,6 +37,7 @@ const SAVE_GRACE_SECS:      u64      = 4;
 /// Parameters needed to launch ARK for one map.
 #[derive(Clone, Debug)]
 pub struct MapLaunchParams {
+    pub active_mods: Vec<String>,
     /// ARK map id, e.g. "TheIsland_WP"
     pub map: String,
     /// Absolute path to ArkAscendedServer.exe
@@ -363,7 +364,8 @@ pub async fn run_stub(params: MapLaunchParams, shutdown: watch::Receiver<bool>) 
         sleep(Duration::from_millis(200)).await;
 
         // ── Phase 2: Launch ARK ───────────────────────────────────────────────
-        let ark_pid = match spawn_ark(&params) {
+        let checked = crate::ark::mod_guard::prepare_launch(&params.exe, &params.active_mods).await;
+        let ark_pid = match checked.and_then(|_| spawn_ark(&params)) {
             Ok(pid) => {
                 log::info!("[Stub {}] ARK launched (PID {})", params.map, pid);
                 pid

@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import SettingRow from '../../components/SettingRow'
-import SettingsPanel from '../../components/SettingsPanel'
 import { useConfigUpdate } from '../../hooks/useConfigUpdate'
 import type { ServerConfig } from '../../types'
 
@@ -8,7 +7,7 @@ interface StructureTabProps {
   config: ServerConfig
 }
 
-export default function StructureTab({ config }: StructureTabProps) {
+export default function useStructureTab({ config }: StructureTabProps) {
   const updateMult = useConfigUpdate('multipliers')
   const updateAdvanced = useConfigUpdate('advanced')
 
@@ -64,20 +63,16 @@ export default function StructureTab({ config }: StructureTabProps) {
     [config.multipliers, config.advanced, config.pvp, updateMult, updateAdvanced]
   )
 
-  return (
-    <SettingsPanel title="STRUCTURE SETTINGS">
-      {settings.map((setting, i) => (
-        <SettingRow
-          key={i}
-          label={setting.label}
-          value={setting.value}
-          type={setting.type}
-          onChange={setting.onChange}
-          step={setting.step}
-          min={(setting as { min?: number }).min}
-          testId={`structure-${setting.label.toLowerCase().replace(/ /g, '-')}`}
-        />
-      ))}
-    </SettingsPanel>
-  )
+  return settings.map((setting, i) => (
+    <SettingRow
+      key={i}
+      label={setting.label}
+      value={setting.value}
+      type={setting.type}
+      onChange={setting.onChange}
+      step={setting.step}
+      min={(setting as { min?: number }).min}
+      testId={`structure-${setting.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

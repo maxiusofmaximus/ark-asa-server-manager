@@ -1,3 +1,4 @@
+import TextPages from '../options/TextPages'
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-3">
@@ -84,13 +85,7 @@ export function TextArea({
   return (
     <div className="space-y-1.5">
       <label className="text-ark-cyan/50 text-[10px] uppercase tracking-widest font-bold">{label}</label>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        rows={rows}
-        className="w-full bg-black/40 border border-ark-cyan/25 text-ark-cyan/85 text-[11px] leading-relaxed px-3 py-2 rounded focus:outline-none focus:border-ark-cyan/60 placeholder-ark-cyan/20 font-mono resize-y"
-      />
+      <TextPages label={label} value={value} onChange={onChange} rows={rows} placeholder={placeholder} />
     </div>
   )
 }

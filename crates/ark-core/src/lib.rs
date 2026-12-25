@@ -1,4 +1,4 @@
-//! Platform-agnostic core of the ARK ASA Configuration Manager.
+//! Platform-agnostic core of the ARK ASA Server Manager.
 //!
 //! This crate holds everything that has no desktop/Tauri/OS-specific
 //! dependency: the configuration schema, TOML/INI load + generation,

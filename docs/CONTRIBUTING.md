@@ -1,4 +1,4 @@
-# Contributing to ARK ASA Config Manager
+# Contributing to ARK ASA Server Manager
 
 Thank you for your interest in contributing! This guide explains how to work on the project effectively.
 
@@ -15,7 +15,7 @@ Thank you for your interest in contributing! This guide explains how to work on 
 ```bash
 # Clone the repo
 git clone <repo-url>
-cd ArkASA-Servidor-Dedicado
+cd ark-asa-server-manager
 
 # Install dependencies
 pnpm install

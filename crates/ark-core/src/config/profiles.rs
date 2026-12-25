@@ -32,7 +32,10 @@ pub struct ServerProfile {
     pub name: String,
     /// Absolute path to this profile's `server-config.toml`.
     pub config_path: String,
-    /// Creation time (Unix seconds).
+    /// Launch this profile when the desktop manager starts.
+    #[serde(default)]
+    pub auto_start: bool,
+    /// Unix creation time.
     pub created_at_unix: u64,
 }
 
@@ -110,6 +113,7 @@ impl ProfileStore {
             id: id.clone(),
             name: "Servidor principal".to_string(),
             config_path: config_path.to_string_lossy().to_string(),
+            auto_start: false,
             created_at_unix: Self::now_unix(),
         });
         idx.active = Some(id);
@@ -187,6 +191,7 @@ impl ProfileStore {
             id: id.clone(),
             name: name.to_string(),
             config_path: dir.join("server-config.toml").to_string_lossy().to_string(),
+            auto_start: false,
             created_at_unix: Self::now_unix(),
         };
         idx.profiles.push(profile.clone());
@@ -195,6 +200,14 @@ impl ProfileStore {
         }
         self.save_index(&idx)?;
         Ok(profile)
+    }
+
+    pub fn set_auto_start(&self, id: &str, enabled: bool) -> Result<(), String> {
+        let mut idx = self.load_index();
+        let profile = idx.profiles.iter_mut().find(|p| p.id == id)
+            .ok_or_else(|| format!("unknown server profile `{id}`"))?;
+        profile.auto_start = enabled;
+        self.save_index(&idx)
     }
 
     pub fn rename(&self, id: &str, name: &str) -> Result<(), String> {
@@ -306,6 +319,23 @@ mod tests {
         store.delete(&p.id).unwrap();
         assert_eq!(store.list().len(), 1);
         assert_eq!(store.active_id(), "default");
+    }
+
+    #[test]
+    fn startup_is_opt_in_per_profile() {
+        let old: ServerProfile = serde_json::from_str(r#"{"id":"a","name":"A","config_path":"","created_at_unix":0}"#).unwrap();
+        assert!(!old.auto_start);
+        let store = tmp_store();
+        let first = store.active_id();
+        let second = store.create("Cluster").unwrap();
+        assert!(!second.auto_start);
+        store.set_auto_start(&second.id, true).unwrap();
+        store.rename(&second.id, "Renamed").unwrap();
+        assert!(store.get(&second.id).unwrap().auto_start);
+        assert_eq!(first, store.active_id());
+        assert!(!store.get(&first).unwrap().auto_start);
+        store.set_auto_start(&second.id, false).unwrap();
+        assert!(!store.get(&second.id).unwrap().auto_start);
     }
 
     #[test]

@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import SettingRow from '../../components/SettingRow'
-import SettingsPanel from '../../components/SettingsPanel'
 import { useConfigUpdate } from '../../hooks/useConfigUpdate'
 import type { ServerConfig } from '../../types'
 
@@ -8,7 +7,7 @@ interface WorldRulesTabProps {
   config: ServerConfig
 }
 
-export default function WorldRulesTab({ config }: WorldRulesTabProps) {
+export default function useWorldRulesTab({ config }: WorldRulesTabProps) {
   const updateMult = useConfigUpdate('multipliers')
   const updateGameplay = useConfigUpdate('gameplay')
 
@@ -70,19 +69,15 @@ export default function WorldRulesTab({ config }: WorldRulesTabProps) {
     [config.multipliers, config.gameplay, updateMult, updateGameplay]
   )
 
-  return (
-    <SettingsPanel title="WORLD RULES">
-      {settings.map((setting, i) => (
-        <SettingRow
-          key={i}
-          label={setting.label}
-          value={setting.value}
-          type={setting.type}
-          onChange={setting.onChange}
-          step={setting.step}
-          testId={`world-${setting.label.toLowerCase().replace(/ /g, '-')}`}
-        />
-      ))}
-    </SettingsPanel>
-  )
+  return settings.map((setting, i) => (
+    <SettingRow
+      key={i}
+      label={setting.label}
+      value={setting.value}
+      type={setting.type}
+      onChange={setting.onChange}
+      step={setting.step}
+      testId={`world-${setting.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

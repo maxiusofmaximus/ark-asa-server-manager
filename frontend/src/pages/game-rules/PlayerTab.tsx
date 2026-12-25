@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import SettingRow from '../../components/SettingRow'
-import SettingsPanel from '../../components/SettingsPanel'
 import { useConfigUpdate } from '../../hooks/useConfigUpdate'
 import type { ServerConfig } from '../../types'
 
@@ -8,7 +7,7 @@ interface PlayerTabProps {
   config: ServerConfig
 }
 
-export default function PlayerTab({ config }: PlayerTabProps) {
+export default function usePlayerTab({ config }: PlayerTabProps) {
   const updateMult = useConfigUpdate('multipliers')
 
   const settings = useMemo(
@@ -66,19 +65,15 @@ export default function PlayerTab({ config }: PlayerTabProps) {
     [config.multipliers, updateMult]
   )
 
-  return (
-    <SettingsPanel title="PLAYER SETTINGS">
-      {settings.map((setting, i) => (
-        <SettingRow
-          key={i}
-          label={setting.label}
-          value={setting.value}
-          type={setting.type}
-          onChange={setting.onChange}
-          step={setting.step}
-          testId={`player-${setting.label.toLowerCase().replace(/ /g, '-')}`}
-        />
-      ))}
-    </SettingsPanel>
-  )
+  return settings.map((setting, i) => (
+    <SettingRow
+      key={i}
+      label={setting.label}
+      value={setting.value}
+      type={setting.type}
+      onChange={setting.onChange}
+      step={setting.step}
+      testId={`player-${setting.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

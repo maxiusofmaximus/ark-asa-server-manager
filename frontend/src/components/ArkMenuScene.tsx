@@ -2,10 +2,11 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 
 interface ArkMenuSceneProps {
   fallbackImage: string
+  paused?: boolean
 }
 
 /** A UI-free Blender render. The fallback remains available if video decoding fails. */
-export default function ArkMenuScene({ fallbackImage }: ArkMenuSceneProps) {
+export default function ArkMenuScene({ fallbackImage, paused }: ArkMenuSceneProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
@@ -14,8 +15,11 @@ export default function ArkMenuScene({ fallbackImage }: ArkMenuSceneProps) {
       const video = videoRef.current
       if (!video) return
 
-      if (motionQuery.matches) {
+      if (paused || document.hidden) {
         video.pause()
+      } else if (motionQuery.matches) {
+        video.pause()
+        if (video.readyState >= 1) video.currentTime = 0
       } else {
         void video.play().catch(() => {
           // The still poster/fallback remains readable if playback is unavailable.
@@ -25,8 +29,12 @@ export default function ArkMenuScene({ fallbackImage }: ArkMenuSceneProps) {
 
     syncMotionPreference()
     motionQuery.addEventListener('change', syncMotionPreference)
-    return () => motionQuery.removeEventListener('change', syncMotionPreference)
-  }, [])
+    document.addEventListener('visibilitychange', syncMotionPreference)
+    return () => {
+      motionQuery.removeEventListener('change', syncMotionPreference)
+      document.removeEventListener('visibilitychange', syncMotionPreference)
+    }
+  }, [paused])
 
   return (
     <div
@@ -37,12 +45,11 @@ export default function ArkMenuScene({ fallbackImage }: ArkMenuSceneProps) {
       <video
         ref={videoRef}
         className="ark-scene-video"
-        autoPlay
         loop
         muted
         playsInline
         preload="auto"
-        poster="/assets/ark-menu-master.png"
+        poster={fallbackImage}
       >
         <source src="/assets/ark-orbital-loop.mp4" type="video/mp4" />
       </video>

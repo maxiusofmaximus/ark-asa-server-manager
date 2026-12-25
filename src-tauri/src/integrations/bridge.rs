@@ -80,6 +80,7 @@ async fn start_instance_inner(config: &ServerConfig, map_index: usize) -> Result
             "[paths] ark_exe is empty".to_string(),
         ));
     }
+    crate::ark::mod_guard::prepare_launch(&exe, &config.mods.active_mods).await.map_err(RouterError::Internal)?;
     ensure_ini(config).await;
     let args = build_launch_args(config, &map, map_index);
     let (game_port, _peer_port, _query_port, _rcon_port) = config.network.ports_for_index(map_index);
@@ -164,6 +165,7 @@ async fn start_full_cluster_inner(
         ));
     }
 
+    crate::ark::mod_guard::prepare_launch(&exe, &config.mods.active_mods).await.map_err(RouterError::Internal)?;
     ensure_ini(config).await;
     let mut launched: Vec<String> = Vec::with_capacity(maps.len());
 

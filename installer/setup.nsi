@@ -11,18 +11,18 @@ SetCompressor /SOLID lzma
 !include "Sections.nsh"
 !include "WinMessages.nsh"
 
-Name "ARK ASA Configuration Manager"
+Name "ARK ASA Server Manager"
 OutFile "ARK-ASA-Full-Setup-2.1.exe"
-InstallDir "C:\Program Files\ARK ASA Config Manager"
+InstallDir "C:\Program Files\ARK ASA Server Manager"
 InstallDirRegKey HKLM "Software\ARKASAConfigManager" "InstallDir"
 RequestExecutionLevel admin
 
-VIProductVersion "2.1.0.0"
-VIAddVersionKey "ProductName"     "ARK ASA Configuration Manager Setup"
-VIAddVersionKey "ProductVersion"  "2.1.0"
-VIAddVersionKey "FileDescription" "Full installer for ARK ASA Config Manager"
+VIProductVersion "2.2.0.0"
+VIAddVersionKey "ProductName"     "ARK ASA Server Manager Setup"
+VIAddVersionKey "ProductVersion"  "2.2.0"
+VIAddVersionKey "FileDescription" "Full installer for ARK ASA Server Manager"
 VIAddVersionKey "LegalCopyright"  "MIT License - 2026"
-VIAddVersionKey "CompanyName"     "ARK ASA Config Manager"
+VIAddVersionKey "CompanyName"     "ARK ASA Server Manager"
 
 !define MUI_ICON   "..\src-tauri\icons\icon.ico"
 !define MUI_UNICON "..\src-tauri\icons\icon.ico"
@@ -36,7 +36,7 @@ VIAddVersionKey "CompanyName"     "ARK ASA Config Manager"
 !define MUI_FINISHPAGE_RUN           "$INSTDIR\ark-asa-config.exe"
 !define MUI_FINISHPAGE_RUN_TEXT      "$(TEXT_FINISH_RUN)"
 !define MUI_FINISHPAGE_LINK          "$(TEXT_FINISH_LINK)"
-!define MUI_FINISHPAGE_LINK_LOCATION "https://maxiusofmaximus.github.io/ArkASA-Servidor-Dedicado/"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://maxiusofmaximus.github.io/ark-asa-server-manager/"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "license.txt"
@@ -62,28 +62,28 @@ Page custom ShortcutPage ShortcutPageLeave
 !insertmacro MUI_LANGUAGE "Korean"
 
 ; ─── TITLE_WELCOME ───────────────────────────────────────────────────────────
-LangString TITLE_WELCOME ${LANG_ENGLISH}      "Welcome to ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_SPANISH}      "Bienvenido a ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_FRENCH}       "Bienvenue dans ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_GERMAN}       "Willkommen bei ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_ITALIAN}      "Benvenuto in ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_PORTUGUESEBR} "Bem-vindo ao ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_RUSSIAN}      "Welcome to ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_SIMPCHINESE}  "欢迎使用 ARK ASA Config Manager"
-LangString TITLE_WELCOME ${LANG_JAPANESE}     "ARK ASA Config Manager へようこそ"
-LangString TITLE_WELCOME ${LANG_KOREAN}       "ARK ASA Config Manager에 오신 것을 환영합니다"
+LangString TITLE_WELCOME ${LANG_ENGLISH}      "Welcome to ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_SPANISH}      "Bienvenido a ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_FRENCH}       "Bienvenue dans ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_GERMAN}       "Willkommen bei ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_ITALIAN}      "Benvenuto in ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_PORTUGUESEBR} "Bem-vindo ao ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_RUSSIAN}      "Welcome to ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_SIMPCHINESE}  "欢迎使用 ARK ASA Server Manager"
+LangString TITLE_WELCOME ${LANG_JAPANESE}     "ARK ASA Server Manager へようこそ"
+LangString TITLE_WELCOME ${LANG_KOREAN}       "ARK ASA Server Manager에 오신 것을 환영합니다"
 
 ; ─── TEXT_WELCOME ─────────────────────────────────────────────────────────────
-LangString TEXT_WELCOME ${LANG_ENGLISH}      "This wizard will install everything needed to run an ARK: Survival Ascended dedicated server:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve tool)$\r$\n  - ARK: Survival Ascended Server (~100 GB)$\r$\n$\r$\nNOTE: The server download requires approx.$\r$\n100 GB of free space and 1-2 hours.$\r$\n$\r$\nClick Next to continue."
-LangString TEXT_WELCOME ${LANG_SPANISH}      "Este asistente instalara todo lo necesario para tu servidor ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (herramienta de Valve)$\r$\n  - Servidor ARK: Survival Ascended (~100 GB)$\r$\n$\r$\nNOTA: La descarga del servidor requiere aprox.$\r$\n100 GB de espacio libre y 1-2 horas.$\r$\n$\r$\nHaz clic en Siguiente para continuar."
-LangString TEXT_WELCOME ${LANG_FRENCH}       "Cet assistant installera tout le necessaire pour un serveur ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (outil Valve)$\r$\n  - Serveur ARK: Survival Ascended (~100 Go)$\r$\n$\r$\nREMARQUE: Le telechargement requiert environ$\r$\n100 Go et 1-2 heures.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
-LangString TEXT_WELCOME ${LANG_GERMAN}       "Dieser Assistent installiert alles fuer einen ARK: Survival Ascended-Server:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve-Tool)$\r$\n  - ARK: Survival Ascended Server (~100 GB)$\r$\n$\r$\nHINWEIS: Der Download benoetigt ca.$\r$\n100 GB und 1-2 Stunden.$\r$\n$\r$\nKlicken Sie auf Weiter."
-LangString TEXT_WELCOME ${LANG_ITALIAN}      "Questa procedura installera tutto il necessario per un server ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (strumento Valve)$\r$\n  - Server ARK: Survival Ascended (~100 GB)$\r$\n$\r$\nNOTA: Il download richiede circa$\r$\n100 GB e 1-2 ore.$\r$\n$\r$\nFare clic su Avanti per continuare."
-LangString TEXT_WELCOME ${LANG_PORTUGUESEBR} "Este assistente instalara tudo necessario para um servidor ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (ferramenta da Valve)$\r$\n  - Servidor ARK: Survival Ascended (~100 GB)$\r$\n$\r$\nNOTA: O download requer aprox.$\r$\n100 GB e 1-2 horas.$\r$\n$\r$\nClique em Avancar para continuar."
-LangString TEXT_WELCOME ${LANG_RUSSIAN}      "This wizard will install everything needed for an ARK: Survival Ascended server:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve tool)$\r$\n  - ARK: Survival Ascended Server (~100 GB)$\r$\n$\r$\nNOTE: Server download requires approx.$\r$\n100 GB and 1-2 hours.$\r$\n$\r$\nClick Next to continue."
-LangString TEXT_WELCOME ${LANG_SIMPCHINESE}  "此向导将安装运行ARK:方舟生存进化专用服务器所需的一切:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve工具)$\r$\n  - ARK服务器 (~100 GB)$\r$\n$\r$\n注意: 服务器下载约需100 GB空间和1-2小时。$\r$\n$\r$\n点击下一步继续。"
-LangString TEXT_WELCOME ${LANG_JAPANESE}     "このウィザードはARK: Survival Ascended専用サーバーに必要なものをすべてインストールします:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valveツール)$\r$\n  - ARKサーバー (~100 GB)$\r$\n$\r$\n注意: 約100GBのspace と1-2時間が必要です。$\r$\n$\r$\n次へをクリックして続けてください。"
-LangString TEXT_WELCOME ${LANG_KOREAN}       "이 마법사는 ARK: Survival Ascended 전용 서버에 필요한 모든 것을 설치합니다:$\r$\n$\r$\n  - ARK ASA Configuration Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve 도구)$\r$\n  - ARK 서버 (~100 GB)$\r$\n$\r$\n참고: 약 100GB 공간과 1-2시간이 필요합니다.$\r$\n$\r$\n계속하려면 다음을 클릭하십시오."
+LangString TEXT_WELCOME ${LANG_ENGLISH}      "This wizard will install everything needed to run an ARK: Survival Ascended dedicated server:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve tool)$\r$\n  - ARK: Survival Ascended Server (~100 GB)$\r$\n$\r$\nNOTE: The server download requires approx.$\r$\n100 GB of free space and 1-2 hours.$\r$\n$\r$\nClick Next to continue."
+LangString TEXT_WELCOME ${LANG_SPANISH}      "Este asistente instalara todo lo necesario para tu servidor ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (herramienta de Valve)$\r$\n  - Servidor ARK: Survival Ascended (~100 GB)$\r$\n$\r$\nNOTA: La descarga del servidor requiere aprox.$\r$\n100 GB de espacio libre y 1-2 horas.$\r$\n$\r$\nHaz clic en Siguiente para continuar."
+LangString TEXT_WELCOME ${LANG_FRENCH}       "Cet assistant installera tout le necessaire pour un serveur ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (outil Valve)$\r$\n  - Serveur ARK: Survival Ascended (~100 Go)$\r$\n$\r$\nREMARQUE: Le telechargement requiert environ$\r$\n100 Go et 1-2 heures.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
+LangString TEXT_WELCOME ${LANG_GERMAN}       "Dieser Assistent installiert alles fuer einen ARK: Survival Ascended-Server:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve-Tool)$\r$\n  - ARK: Survival Ascended Server (~100 GB)$\r$\n$\r$\nHINWEIS: Der Download benoetigt ca.$\r$\n100 GB und 1-2 Stunden.$\r$\n$\r$\nKlicken Sie auf Weiter."
+LangString TEXT_WELCOME ${LANG_ITALIAN}      "Questa procedura installera tutto il necessario per un server ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (strumento Valve)$\r$\n  - Server ARK: Survival Ascended (~100 GB)$\r$\n$\r$\nNOTA: Il download richiede circa$\r$\n100 GB e 1-2 ore.$\r$\n$\r$\nFare clic su Avanti per continuare."
+LangString TEXT_WELCOME ${LANG_PORTUGUESEBR} "Este assistente instalara tudo necessario para um servidor ARK: Survival Ascended:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (ferramenta da Valve)$\r$\n  - Servidor ARK: Survival Ascended (~100 GB)$\r$\n$\r$\nNOTA: O download requer aprox.$\r$\n100 GB e 1-2 horas.$\r$\n$\r$\nClique em Avancar para continuar."
+LangString TEXT_WELCOME ${LANG_RUSSIAN}      "This wizard will install everything needed for an ARK: Survival Ascended server:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve tool)$\r$\n  - ARK: Survival Ascended Server (~100 GB)$\r$\n$\r$\nNOTE: Server download requires approx.$\r$\n100 GB and 1-2 hours.$\r$\n$\r$\nClick Next to continue."
+LangString TEXT_WELCOME ${LANG_SIMPCHINESE}  "此向导将安装运行ARK:方舟生存进化专用服务器所需的一切:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve工具)$\r$\n  - ARK服务器 (~100 GB)$\r$\n$\r$\n注意: 服务器下载约需100 GB空间和1-2小时。$\r$\n$\r$\n点击下一步继续。"
+LangString TEXT_WELCOME ${LANG_JAPANESE}     "このウィザードはARK: Survival Ascended専用サーバーに必要なものをすべてインストールします:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valveツール)$\r$\n  - ARKサーバー (~100 GB)$\r$\n$\r$\n注意: 約100GBのspace と1-2時間が必要です。$\r$\n$\r$\n次へをクリックして続けてください。"
+LangString TEXT_WELCOME ${LANG_KOREAN}       "이 마법사는 ARK: Survival Ascended 전용 서버에 필요한 모든 것을 설치합니다:$\r$\n$\r$\n  - ARK ASA Server Manager$\r$\n  - Visual C++ Redistributable 2022$\r$\n  - SteamCMD (Valve 도구)$\r$\n  - ARK 서버 (~100 GB)$\r$\n$\r$\n참고: 약 100GB 공간과 1-2시간이 필요합니다.$\r$\n$\r$\n계속하려면 다음을 클릭하십시오."
 
 ; ─── TITLE_FINISH ─────────────────────────────────────────────────────────────
 LangString TITLE_FINISH ${LANG_ENGLISH}      "Installation Complete!"
@@ -98,28 +98,28 @@ LangString TITLE_FINISH ${LANG_JAPANESE}     "インストール完了！"
 LangString TITLE_FINISH ${LANG_KOREAN}       "설치 완료!"
 
 ; ─── TEXT_FINISH ──────────────────────────────────────────────────────────────
-LangString TEXT_FINISH ${LANG_ENGLISH}      "ARK ASA Configuration Manager and all components were installed successfully.$\r$\n$\r$\nYour ARK: Survival Ascended server is ready.$\r$\nOpen the app to configure and start it."
-LangString TEXT_FINISH ${LANG_SPANISH}      "ARK ASA Configuration Manager y todos sus componentes se instalaron correctamente.$\r$\n$\r$\nTu servidor de ARK: Survival Ascended esta listo.$\r$\nAbre la aplicacion para configurarlo e iniciarlo."
-LangString TEXT_FINISH ${LANG_FRENCH}       "ARK ASA Configuration Manager et tous ses composants ont ete installes.$\r$\n$\r$\nVotre serveur ARK: Survival Ascended est pret.$\r$\nOuvrez l'application pour le configurer et le demarrer."
-LangString TEXT_FINISH ${LANG_GERMAN}       "ARK ASA Configuration Manager und alle Komponenten wurden erfolgreich installiert.$\r$\n$\r$\nIhr ARK-Server ist bereit.$\r$\nOeffnen Sie die App, um ihn zu konfigurieren und zu starten."
-LangString TEXT_FINISH ${LANG_ITALIAN}      "ARK ASA Configuration Manager e tutti i componenti sono stati installati.$\r$\n$\r$\nIl tuo server ARK e pronto.$\r$\nApri l'app per configurarlo e avviarlo."
-LangString TEXT_FINISH ${LANG_PORTUGUESEBR} "ARK ASA Configuration Manager e todos os componentes foram instalados.$\r$\n$\r$\nSeu servidor ARK esta pronto.$\r$\nAbra o aplicativo para configura-lo e inicia-lo."
-LangString TEXT_FINISH ${LANG_RUSSIAN}      "ARK ASA Configuration Manager and all components installed successfully.$\r$\n$\r$\nYour ARK server is ready.$\r$\nOpen the app to configure and start it."
-LangString TEXT_FINISH ${LANG_SIMPCHINESE}  "ARK ASA Configuration Manager及所有组件已成功安装。$\r$\n$\r$\n您的ARK服务器已就绪。$\r$\n打开应用程序进行配置并启动。"
-LangString TEXT_FINISH ${LANG_JAPANESE}     "ARK ASA Configuration Managerとすべてのコンポーネントが正常にインストールされました。$\r$\n$\r$\nARKサーバーの準備ができました。$\r$\nアプリを開いて設定・起動してください。"
-LangString TEXT_FINISH ${LANG_KOREAN}       "ARK ASA Configuration Manager와 모든 구성 요소가 성공적으로 설치되었습니다.$\r$\n$\r$\nARK 서버가 준비되었습니다.$\r$\n앱을 열어 구성하고 시작하세요."
+LangString TEXT_FINISH ${LANG_ENGLISH}      "ARK ASA Server Manager and all components were installed successfully.$\r$\n$\r$\nYour ARK: Survival Ascended server is ready.$\r$\nOpen the app to configure and start it."
+LangString TEXT_FINISH ${LANG_SPANISH}      "ARK ASA Server Manager y todos sus componentes se instalaron correctamente.$\r$\n$\r$\nTu servidor de ARK: Survival Ascended esta listo.$\r$\nAbre la aplicacion para configurarlo e iniciarlo."
+LangString TEXT_FINISH ${LANG_FRENCH}       "ARK ASA Server Manager et tous ses composants ont ete installes.$\r$\n$\r$\nVotre serveur ARK: Survival Ascended est pret.$\r$\nOuvrez l'application pour le configurer et le demarrer."
+LangString TEXT_FINISH ${LANG_GERMAN}       "ARK ASA Server Manager und alle Komponenten wurden erfolgreich installiert.$\r$\n$\r$\nIhr ARK-Server ist bereit.$\r$\nOeffnen Sie die App, um ihn zu konfigurieren und zu starten."
+LangString TEXT_FINISH ${LANG_ITALIAN}      "ARK ASA Server Manager e tutti i componenti sono stati installati.$\r$\n$\r$\nIl tuo server ARK e pronto.$\r$\nApri l'app per configurarlo e avviarlo."
+LangString TEXT_FINISH ${LANG_PORTUGUESEBR} "ARK ASA Server Manager e todos os componentes foram instalados.$\r$\n$\r$\nSeu servidor ARK esta pronto.$\r$\nAbra o aplicativo para configura-lo e inicia-lo."
+LangString TEXT_FINISH ${LANG_RUSSIAN}      "ARK ASA Server Manager and all components installed successfully.$\r$\n$\r$\nYour ARK server is ready.$\r$\nOpen the app to configure and start it."
+LangString TEXT_FINISH ${LANG_SIMPCHINESE}  "ARK ASA Server Manager及所有组件已成功安装。$\r$\n$\r$\n您的ARK服务器已就绪。$\r$\n打开应用程序进行配置并启动。"
+LangString TEXT_FINISH ${LANG_JAPANESE}     "ARK ASA Server Managerとすべてのコンポーネントが正常にインストールされました。$\r$\n$\r$\nARKサーバーの準備ができました。$\r$\nアプリを開いて設定・起動してください。"
+LangString TEXT_FINISH ${LANG_KOREAN}       "ARK ASA Server Manager와 모든 구성 요소가 성공적으로 설치되었습니다.$\r$\n$\r$\nARK 서버가 준비되었습니다.$\r$\n앱을 열어 구성하고 시작하세요."
 
 ; ─── TEXT_FINISH_RUN / TEXT_FINISH_LINK ───────────────────────────────────────
-LangString TEXT_FINISH_RUN ${LANG_ENGLISH}      "Launch ARK ASA Configuration Manager"
-LangString TEXT_FINISH_RUN ${LANG_SPANISH}      "Iniciar ARK ASA Configuration Manager"
-LangString TEXT_FINISH_RUN ${LANG_FRENCH}       "Lancer ARK ASA Configuration Manager"
-LangString TEXT_FINISH_RUN ${LANG_GERMAN}       "ARK ASA Configuration Manager starten"
-LangString TEXT_FINISH_RUN ${LANG_ITALIAN}      "Avvia ARK ASA Configuration Manager"
-LangString TEXT_FINISH_RUN ${LANG_PORTUGUESEBR} "Iniciar ARK ASA Configuration Manager"
-LangString TEXT_FINISH_RUN ${LANG_RUSSIAN}      "Launch ARK ASA Configuration Manager"
-LangString TEXT_FINISH_RUN ${LANG_SIMPCHINESE}  "启动 ARK ASA Configuration Manager"
-LangString TEXT_FINISH_RUN ${LANG_JAPANESE}     "ARK ASA Configuration Manager を起動"
-LangString TEXT_FINISH_RUN ${LANG_KOREAN}       "ARK ASA Configuration Manager 시작"
+LangString TEXT_FINISH_RUN ${LANG_ENGLISH}      "Launch ARK ASA Server Manager"
+LangString TEXT_FINISH_RUN ${LANG_SPANISH}      "Iniciar ARK ASA Server Manager"
+LangString TEXT_FINISH_RUN ${LANG_FRENCH}       "Lancer ARK ASA Server Manager"
+LangString TEXT_FINISH_RUN ${LANG_GERMAN}       "ARK ASA Server Manager starten"
+LangString TEXT_FINISH_RUN ${LANG_ITALIAN}      "Avvia ARK ASA Server Manager"
+LangString TEXT_FINISH_RUN ${LANG_PORTUGUESEBR} "Iniciar ARK ASA Server Manager"
+LangString TEXT_FINISH_RUN ${LANG_RUSSIAN}      "Launch ARK ASA Server Manager"
+LangString TEXT_FINISH_RUN ${LANG_SIMPCHINESE}  "启动 ARK ASA Server Manager"
+LangString TEXT_FINISH_RUN ${LANG_JAPANESE}     "ARK ASA Server Manager を起動"
+LangString TEXT_FINISH_RUN ${LANG_KOREAN}       "ARK ASA Server Manager 시작"
 
 LangString TEXT_FINISH_LINK ${LANG_ENGLISH}      "View online documentation"
 LangString TEXT_FINISH_LINK ${LANG_SPANISH}      "Ver documentacion online"
@@ -167,16 +167,16 @@ LangString SHORTCUT_STARTMENU ${LANG_JAPANESE}     "スタートメニューに�
 LangString SHORTCUT_STARTMENU ${LANG_KOREAN}       "시작 메뉴에 바로 가기 만들기"
 
 ; ─── SECTION NAMES ────────────────────────────────────────────────────────────
-LangString SEC_APP_NAME   ${LANG_ENGLISH}      "ARK ASA Config Manager (required)"
-LangString SEC_APP_NAME   ${LANG_SPANISH}      "ARK ASA Config Manager (requerido)"
-LangString SEC_APP_NAME   ${LANG_FRENCH}       "ARK ASA Config Manager (requis)"
-LangString SEC_APP_NAME   ${LANG_GERMAN}       "ARK ASA Config Manager (erforderlich)"
-LangString SEC_APP_NAME   ${LANG_ITALIAN}      "ARK ASA Config Manager (obbligatorio)"
-LangString SEC_APP_NAME   ${LANG_PORTUGUESEBR} "ARK ASA Config Manager (obrigatorio)"
-LangString SEC_APP_NAME   ${LANG_RUSSIAN}      "ARK ASA Config Manager (required)"
-LangString SEC_APP_NAME   ${LANG_SIMPCHINESE}  "ARK ASA Config Manager（必需）"
-LangString SEC_APP_NAME   ${LANG_JAPANESE}     "ARK ASA Config Manager（必須）"
-LangString SEC_APP_NAME   ${LANG_KOREAN}       "ARK ASA Config Manager（필수）"
+LangString SEC_APP_NAME   ${LANG_ENGLISH}      "ARK ASA Server Manager (required)"
+LangString SEC_APP_NAME   ${LANG_SPANISH}      "ARK ASA Server Manager (requerido)"
+LangString SEC_APP_NAME   ${LANG_FRENCH}       "ARK ASA Server Manager (requis)"
+LangString SEC_APP_NAME   ${LANG_GERMAN}       "ARK ASA Server Manager (erforderlich)"
+LangString SEC_APP_NAME   ${LANG_ITALIAN}      "ARK ASA Server Manager (obbligatorio)"
+LangString SEC_APP_NAME   ${LANG_PORTUGUESEBR} "ARK ASA Server Manager (obrigatorio)"
+LangString SEC_APP_NAME   ${LANG_RUSSIAN}      "ARK ASA Server Manager (required)"
+LangString SEC_APP_NAME   ${LANG_SIMPCHINESE}  "ARK ASA Server Manager（必需）"
+LangString SEC_APP_NAME   ${LANG_JAPANESE}     "ARK ASA Server Manager（必須）"
+LangString SEC_APP_NAME   ${LANG_KOREAN}       "ARK ASA Server Manager（필수）"
 
 LangString SEC_VC_NAME    ${LANG_ENGLISH}      "Visual C++ Redistributable 2022 (recommended)"
 LangString SEC_VC_NAME    ${LANG_SPANISH}      "Visual C++ Redistributable 2022 (recomendado)"
@@ -323,16 +323,16 @@ LangString MSG_UNINSTALL_ASA  ${LANG_SIMPCHINESE}  "您还想从 C:\ASA\ 删除A
 LangString MSG_UNINSTALL_ASA  ${LANG_JAPANESE}     "C:\ASA\からARKサーバーも削除しますか？$\r$\n$\r$\n警告: すべての保存済みワールドが削除されます。"
 LangString MSG_UNINSTALL_ASA  ${LANG_KOREAN}       "C:\ASA\에서 ARK 서버도 삭제하시겠습니까?$\r$\n$\r$\n경고: 모든 저장된 세계가 삭제됩니다."
 
-LangString MSG_UNINSTALL_DONE ${LANG_ENGLISH}      "ARK ASA Configuration Manager has been uninstalled."
-LangString MSG_UNINSTALL_DONE ${LANG_SPANISH}      "ARK ASA Configuration Manager ha sido desinstalado."
-LangString MSG_UNINSTALL_DONE ${LANG_FRENCH}       "ARK ASA Configuration Manager a ete desinstalle."
-LangString MSG_UNINSTALL_DONE ${LANG_GERMAN}       "ARK ASA Configuration Manager wurde deinstalliert."
-LangString MSG_UNINSTALL_DONE ${LANG_ITALIAN}      "ARK ASA Configuration Manager e stato disinstallato."
-LangString MSG_UNINSTALL_DONE ${LANG_PORTUGUESEBR} "ARK ASA Configuration Manager foi desinstalado."
-LangString MSG_UNINSTALL_DONE ${LANG_RUSSIAN}      "ARK ASA Configuration Manager has been uninstalled."
-LangString MSG_UNINSTALL_DONE ${LANG_SIMPCHINESE}  "ARK ASA Configuration Manager已被卸载。"
-LangString MSG_UNINSTALL_DONE ${LANG_JAPANESE}     "ARK ASA Configuration Managerがアンインストールされました。"
-LangString MSG_UNINSTALL_DONE ${LANG_KOREAN}       "ARK ASA Configuration Manager가 제거되었습니다."
+LangString MSG_UNINSTALL_DONE ${LANG_ENGLISH}      "ARK ASA Server Manager has been uninstalled."
+LangString MSG_UNINSTALL_DONE ${LANG_SPANISH}      "ARK ASA Server Manager ha sido desinstalado."
+LangString MSG_UNINSTALL_DONE ${LANG_FRENCH}       "ARK ASA Server Manager a ete desinstalle."
+LangString MSG_UNINSTALL_DONE ${LANG_GERMAN}       "ARK ASA Server Manager wurde deinstalliert."
+LangString MSG_UNINSTALL_DONE ${LANG_ITALIAN}      "ARK ASA Server Manager e stato disinstallato."
+LangString MSG_UNINSTALL_DONE ${LANG_PORTUGUESEBR} "ARK ASA Server Manager foi desinstalado."
+LangString MSG_UNINSTALL_DONE ${LANG_RUSSIAN}      "ARK ASA Server Manager has been uninstalled."
+LangString MSG_UNINSTALL_DONE ${LANG_SIMPCHINESE}  "ARK ASA Server Manager已被卸载。"
+LangString MSG_UNINSTALL_DONE ${LANG_JAPANESE}     "ARK ASA Server Managerがアンインストールされました。"
+LangString MSG_UNINSTALL_DONE ${LANG_KOREAN}       "ARK ASA Server Manager가 제거되었습니다."
 
 ; ─── Global vars ──────────────────────────────────────────────────────────────
 Var CreateDesktopShortcut
@@ -367,10 +367,10 @@ Section "$(SEC_APP_NAME)" SEC_APP
     SetOutPath "$INSTDIR"
     CreateDirectory "$INSTDIR"
 
-    DetailPrint "Downloading ARK ASA Configuration Manager..."
-    inetc::get /CAPTION "Downloading ARK ASA Config Manager..." \
+    DetailPrint "Downloading ARK ASA Server Manager..."
+    inetc::get /CAPTION "Downloading ARK ASA Server Manager..." \
         /BANNER "Please wait..." \
-        "https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/releases/download/v1.4/ARK.ASA.Config.Manager_2.0.0_x64-setup.exe" \
+        "https://github.com/maxiusofmaximus/ark-asa-server-manager/releases/download/v1.4/ARK.ASA.Config.Manager_2.0.0_x64-setup.exe" \
         "$TEMP\ark-app-setup.exe" /END
     Pop $0
     ${If} $0 != "OK"
@@ -378,38 +378,38 @@ Section "$(SEC_APP_NAME)" SEC_APP
         Abort
     ${EndIf}
 
-    DetailPrint "Installing ARK ASA Configuration Manager..."
+    DetailPrint "Installing ARK ASA Server Manager..."
     ExecWait '"$TEMP\ark-app-setup.exe" /S' $0
     Delete "$TEMP\ark-app-setup.exe"
 
     ; Read the actual install location written by the inner NSIS installer
     ; Tauri v2 NSIS writes to HKCU uninstall key with value "InstallLocation"
     Var /GLOBAL AppExePath
-    ReadRegStr $AppExePath HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARK ASA Config Manager" "InstallLocation"
+    ReadRegStr $AppExePath HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARK ASA Server Manager" "InstallLocation"
     ${If} $AppExePath == ""
         ; Fallback: Tauri v2 default per-user install path
-        StrCpy $AppExePath "$LOCALAPPDATA\ARK ASA Config Manager"
+        StrCpy $AppExePath "$LOCALAPPDATA\ARK ASA Server Manager"
     ${EndIf}
     StrCpy $AppExePath "$AppExePath\ark-asa-config.exe"
 
     WriteUninstaller "$INSTDIR\Uninstall.exe"
 
     WriteRegStr   HKLM "Software\ARKASAConfigManager" "InstallDir" "$INSTDIR"
-    WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "DisplayName"     "ARK ASA Configuration Manager"
+    WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "DisplayName"     "ARK ASA Server Manager"
     WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "UninstallString" '"$INSTDIR\Uninstall.exe"'
     WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "DisplayVersion"  "1.4"
-    WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "Publisher"       "ARK ASA Config Manager"
-    WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "URLInfoAbout"    "https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado"
+    WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "Publisher"       "ARK ASA Server Manager"
+    WriteRegStr   HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "URLInfoAbout"    "https://github.com/maxiusofmaximus/ark-asa-server-manager"
     WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "NoModify" 1
     WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager" "NoRepair" 1
 
     ${If} $CreateDesktopShortcut == ${BST_CHECKED}
-        CreateShortcut "$DESKTOP\ARK ASA Config Manager.lnk" "$AppExePath"
+        CreateShortcut "$DESKTOP\ARK ASA Server Manager.lnk" "$AppExePath"
     ${EndIf}
     ${If} $CreateStartMenuShortcut == ${BST_CHECKED}
-        CreateDirectory "$SMPROGRAMS\ARK ASA Config Manager"
-        CreateShortcut "$SMPROGRAMS\ARK ASA Config Manager\ARK ASA Config Manager.lnk" "$AppExePath"
-        CreateShortcut "$SMPROGRAMS\ARK ASA Config Manager\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
+        CreateDirectory "$SMPROGRAMS\ARK ASA Server Manager"
+        CreateShortcut "$SMPROGRAMS\ARK ASA Server Manager\ARK ASA Server Manager.lnk" "$AppExePath"
+        CreateShortcut "$SMPROGRAMS\ARK ASA Server Manager\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
     ${EndIf}
 SectionEnd
 
@@ -491,8 +491,8 @@ SectionEnd
 ; ─── Uninstaller ──────────────────────────────────────────────────────────────
 Section "Uninstall"
     RMDir /r "$INSTDIR"
-    Delete "$DESKTOP\ARK ASA Config Manager.lnk"
-    RMDir /r "$SMPROGRAMS\ARK ASA Config Manager"
+    Delete "$DESKTOP\ARK ASA Server Manager.lnk"
+    RMDir /r "$SMPROGRAMS\ARK ASA Server Manager"
     DeleteRegKey HKLM "Software\ARKASAConfigManager"
     DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\ARKASAConfigManager"
     MessageBox MB_ICONINFORMATION|MB_YESNO "$(MSG_UNINSTALL_ASA)" IDNO skip_delete_asa

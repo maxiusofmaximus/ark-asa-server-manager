@@ -1,42 +1,70 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { useEffect, useState } from 'react'
+import { invoke } from '../services/tauri'
 
-export interface ModInfo {
+export interface CurseForgeMod {
+  id: string
   name: string
   summary: string
-  logoUrl: string | null
-  slug: string
-  downloadCount: number
+  download_count: number
   categories: string[]
-  clientOnly?: boolean
+  logo_url: string | null
+  slug: string
+  client_only: boolean
+  live: boolean
+  date_modified?: string
 }
 
-export interface ModsStore {
-  modCache: Record<string, ModInfo>
-  apiKey: string  // persisted so AvailableModsTab doesn't re-prompt on every tab switch
-  setModInfo: (id: string, info: ModInfo) => void
-  getModInfo: (id: string) => ModInfo | undefined
-  getModName: (id: string) => string | undefined
-  setApiKey: (key: string) => void
+export function projectUrl(id: string, slug?: string, files = false) {
+  const base = 'https://www.curseforge.com/ark-survival-ascended/mods'
+  return slug && /^[a-z0-9_-]+$/i.test(slug)
+    ? base + '/' + slug + (files ? '/files/all' : '')
+    : base + '?search=' + encodeURIComponent(id)
 }
 
-export const useModsStore = create<ModsStore>()(
-  persist(
-    (set, get) => ({
-      modCache: {},
-      apiKey: '',
+// Keep only current-session metadata. Credentials belong to the native keyring.
+export const useModsStore = create<{ modCache: Record<string, CurseForgeMod> }>(() => ({ modCache: {} }))
 
-      setModInfo: (id, info) =>
-        set((state) => ({
-          modCache: { ...state.modCache, [id]: info },
-        })),
+export function remember(mods: CurseForgeMod[]) {
+  useModsStore.setState(({ modCache }) => {
+    const next = { ...modCache }
+    for (const mod of mods) {
+      const old = next[mod.id]
+      if (old?.live && !mod.live) continue
+      if (old?.date_modified && mod.date_modified && Date.parse(old.date_modified) > Date.parse(mod.date_modified)) continue
+      next[mod.id] = mod
+    }
+    return { modCache: next }
+  })
+}
 
-      getModInfo: (id) => get().modCache[id],
-
-      getModName: (id) => get().modCache[id]?.name,
-
-      setApiKey: (key) => set({ apiKey: key }),
-    }),
-    { name: 'ark-mods-name-cache' }
-  )
-)
+export function useModDetails(ids: string[]) {
+  const modCache = useModsStore(s => s.modCache)
+  const [loading, setLoading] = useState(false)
+  const key = ids.join(',')
+  useEffect(() => {
+    let cancelled = false
+    const pending = [...new Set(key.split(',').filter(Boolean))]
+    async function refresh() {
+      setLoading(true)
+      while (!cancelled && pending.length) {
+        await Promise.all(pending.splice(0, 5).map(async id => {
+          try {
+            const mod = await invoke<CurseForgeMod | null>('get_curseforge_mod_by_id', { modId: id })
+            if (cancelled) return
+            if (mod && mod.id === id) remember([mod])
+            else useModsStore.setState(({ modCache }) => {
+              const next = { ...modCache }
+              delete next[id]
+              return { modCache: next }
+            })
+          } catch { /* Keep the last successful lookup on transient errors. */ }
+        }))
+      }
+      if (!cancelled) setLoading(false)
+    }
+    void refresh()
+    return () => { cancelled = true }
+  }, [key])
+  return { modCache, loading }
+}

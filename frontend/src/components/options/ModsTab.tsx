@@ -1,9 +1,11 @@
+import TextPages from './TextPages'
+import OptionPages from './OptionPages'
 import { useState, useMemo, useEffect, useCallback } from 'react'
 import type { ServerConfig } from '../../types'
 import { invoke } from '../../services/tauri'
 import { useBackupStore, type BackupStore } from '../../stores/backupStore'
 import { useShallow } from 'zustand/react/shallow'
-import { useModsStore } from '../../stores/modsStore'
+import { useModDetails } from '../../stores/modsStore'
 import { useI18n } from '../../i18n/useI18n'
 import { useTextHistory } from '../../hooks/useTextHistory'
 import { CustomFileSaveStrategy } from '../../services/configSaveStrategies'
@@ -17,13 +19,6 @@ interface ModsTabProps {
   onRequestSwitchToConfigTab?: () => void
 }
 
-interface ModMeta {
-  id: string
-  name?: string
-  summary?: string
-  logoUrl?: string | null
-  fetched: boolean
-}
 
 /**
  * Path on disk where a per-mod INI lives.
@@ -38,7 +33,7 @@ function modIniPath(serverDir: string, modId: string): string {
 
 type EditMode = 'idle' | 'form' | 'raw'
 
-export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfigTab }: ModsTabProps) {
+export default function ModsTab({ config, onRequestSwitchToConfigTab }: ModsTabProps) {
   const { tk } = useI18n()
   const { addCustomConfigTab, setPendingCustomTabId } = useBackupStore(
     useShallow((s: BackupStore) => ({
@@ -46,11 +41,7 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
       setPendingCustomTabId: s.setPendingCustomTabId,
     }))
   )
-  const getModInfo = useModsStore((s) => s.getModInfo)
-  const setModInfo = useModsStore((s) => s.setModInfo)
-
   const [selectedModId, setSelectedModId] = useState<string | null>(null)
-  const [modMetas, setModMetas] = useState<Record<string, ModMeta>>({})
   const [editMode, setEditMode] = useState<EditMode>('idle')
   const [isSaving, setIsSaving] = useState(false)
   const [saveStatus, setSaveStatus] = useState<string | null>(null)
@@ -61,44 +52,7 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
 
   const activeMods = useMemo(() => config?.mods?.active_mods ?? [], [config?.mods?.active_mods])
 
-  // Build/init modMetas from active_mods (cheap; doesn't re-fetch).
-  useEffect(() => {
-    setModMetas((prev) => {
-      const next: Record<string, ModMeta> = {}
-      for (const id of activeMods) {
-        next[id] = prev[id] ?? { id, fetched: false }
-      }
-      return next
-    })
-  }, [activeMods])
-
-  // Resolve names: first from modsStore cache; if missing, async via get_curseforge_mod_by_id.
-  useEffect(() => {
-    let cancelled = false
-    for (const id of activeMods) {
-      const cached = getModInfo(id)
-      if (cached) {
-        setModMetas((prev) =>
-          prev[id]?.fetched ? prev : { ...prev, [id]: { id, name: cached.name, summary: cached.summary, logoUrl: cached.logoUrl, fetched: true } }
-        )
-        continue
-      }
-      invoke<{ id: string; name: string; summary: string; logo_url: string | null; slug: string } | null>(
-        'get_curseforge_mod_by_id',
-        { modId: id }
-      )
-        .then((m) => {
-          if (cancelled || !m) return
-          setModInfo(id, { name: m.name, summary: m.summary, logoUrl: m.logo_url, slug: m.slug, downloadCount: 0, categories: [] })
-          setModMetas((prev) => ({ ...prev, [id]: { id, name: m.name, summary: m.summary, logoUrl: m.logo_url, fetched: true } }))
-        })
-        .catch(() => {
-          if (cancelled) return
-          setModMetas((prev) => ({ ...prev, [id]: { id, fetched: true } }))
-        })
-    }
-    return () => { cancelled = true }
-  }, [activeMods, getModInfo, setModInfo])
+  const { modCache: modMetas } = useModDetails(activeMods)
 
   const selectedPath = useMemo(() => {
     if (!config || !selectedModId) return null
@@ -192,7 +146,6 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
     onRequestSwitchToConfigTab?.()
   }
 
-  const isEditing = editMode !== 'idle'
 
   if (!config) {
     return <p className="text-ark-cyan/40 text-sm text-center py-8">{tk('mods_load_config_first', 'Load the server configuration first.')}</p>
@@ -201,7 +154,7 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
   // Empty state
   if (activeMods.length === 0) {
     return (
-      <div className="space-y-3">
+      <div className="options-empty">
         <h3 className="text-ark-cyan/80 text-sm font-bold tracking-widest uppercase">
           {tk('tab_mods', 'Mods')}
         </h3>
@@ -219,7 +172,7 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
   }
 
   return (
-    <div className="space-y-3 flex flex-col" style={{ minHeight: '60vh' }}>
+    <div className="mod-workspace">
       <h3 className="text-ark-cyan/80 text-sm font-bold tracking-widest uppercase">
         {tk('tab_mods', 'Mods')}
       </h3>
@@ -231,17 +184,17 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
       </p>
 
       {/* Layout: left = mod picker (1fr), right = editor (3fr) */}
-      <div className="flex gap-3" style={{ minHeight: '50vh' }}>
+      <div className="flex gap-3 min-h-0">
         {/* Mod picker */}
         <div className="flex flex-col gap-1 flex-shrink-0" style={{ width: '240px' }}>
           <p className="text-ark-cyan/40 text-[10px] tracking-widest uppercase font-bold mb-1">
             {tk('mods_picker_title', 'Installed mods')}
           </p>
-          <div className="flex flex-col gap-1 overflow-y-auto" style={{ maxHeight: 'calc(90vh - 200px)' }}>
+          <OptionPages>
             {activeMods.map((id) => {
               const meta = modMetas[id]
               const isSel = selectedModId === id
-              const label = meta?.name ?? (meta?.fetched ? id : `${id}…`)
+              const label = meta?.name ?? id
               return (
                 <button
                   key={id}
@@ -264,10 +217,8 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
                 </button>
               )
             })}
-          </div>
+          </OptionPages>
         </div>
-
-        {/* Editor pane */}
         <div className="flex-1 flex flex-col gap-2 min-w-0">
           {!selectedModId ? (
             <div
@@ -342,27 +293,16 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
                   onCancel={() => { setEditMode('idle'); if (selectedPath) loadModIni(selectedModId, selectedPath) }}
                 />
               ) : editMode === 'raw' ? (
-                <textarea
-                  value={text}
-                  onChange={(e) => commit(e.target.value)}
-                  className="flex-1 w-full font-mono text-[11px] leading-relaxed rounded-lg p-3 resize-none focus:outline-none"
-                  style={{
-                    background: 'rgba(0,0,0,0.35)',
-                    border: '1px solid rgba(0,200,255,0.25)',
-                    color: 'rgba(180,220,255,0.85)',
-                    minHeight: 'calc(80vh - 320px)',
-                  }}
-                  spellCheck={false}
-                />
+                <TextPages value={text} onChange={commit} />
               ) : (
                 <div
-                  className="flex-1 overflow-y-auto font-mono text-[11px] leading-relaxed rounded-lg p-3"
+                  className="file-view"
                   style={{
                     background: 'rgba(0,0,0,0.35)',
                     border: '1px solid rgba(0,200,255,0.12)',
-                    minHeight: 'calc(80vh - 320px)',
                   }}
                 >
+                  <OptionPages key={selectedModId}>
                   {text.trim() ? (
                     text.split('\n').map((line, i) => {
                       const isComment = line.trimStart().startsWith(';') || line.trimStart().startsWith('#')
@@ -386,6 +326,7 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
                   ) : (
                     <p className="text-ark-cyan/30 text-xs py-4">{tk('mods_empty_ini_hint', 'File empty. Click "Form Edit" or "Raw Edit" to add mod settings.')}</p>
                   )}
+                  </OptionPages>
                 </div>
               )}
             </>
@@ -398,7 +339,7 @@ export default function ModsTab({ config, onConfigSaved, onRequestSwitchToConfig
         <summary className="text-ark-cyan/50 text-xs cursor-pointer px-3 py-2 tracking-wider">
           {tk('mods_help_summary', 'How do I make ARK load the mod INI override?')}
         </summary>
-        <div className="px-4 py-3 space-y-2 text-xs text-ark-cyan/55 leading-relaxed">
+        <OptionPages><div className="px-4 py-3 space-y-2 text-xs text-ark-cyan/55 leading-relaxed">
           <p>
             {tk(
               'mods_help_body_1',
@@ -430,7 +371,7 @@ ResourcesRequiredBaseMultiplier=0.1
               'Note: the file path uses the server_dir configured in Options → General → Paths. If you moved the install elsewhere, this tool still writes to the configured path automatically.'
             )}
           </p>
-        </div>
+        </div></OptionPages>
       </details>
     </div>
   )

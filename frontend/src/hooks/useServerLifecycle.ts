@@ -31,7 +31,7 @@ export interface ServerLifecycle {
   isServerStarting: boolean
   isServerStopping: boolean
   mapStatuses:      MapInstanceStatus[]
-  handleStartServer: (mapIndex?: number) => Promise<void>
+  handleStartServer: (mapIndex?: number, selected?: ServerConfig, startupId?: string) => Promise<string | void>
   handleStopServer:  (mapIndex?: number) => Promise<void>
 }
 
@@ -49,7 +49,6 @@ export function useServerLifecycle({ config, setSaving, setError, online = true 
     () => config?.cluster_maps?.length ? config.cluster_maps : ['TheIsland_WP'],
     [config?.cluster_maps]
   )
-  const isCluster = maps.length > 1
 
   // Placeholder statuses until first poll
   useEffect(() => {
@@ -73,14 +72,6 @@ export function useServerLifecycle({ config, setSaving, setError, online = true 
       /* ignore transient poll errors */
     }
   }, [config])
-
-  const alwaysOnIndices = useCallback(() => {
-    if (!config) return []
-    return maps
-      .map((mapId, i) => ({ mapId, i }))
-      .filter(({ mapId }) => !onDemandEnabled || !onDemandMaps.includes(mapId))
-      .map(({ i }) => i)
-  }, [config, maps, onDemandEnabled, onDemandMaps])
 
   const serverRunning = mapStatuses.some((s) => s.running)
 
@@ -133,41 +124,45 @@ export function useServerLifecycle({ config, setSaving, setError, online = true 
     }
   }, [config, refreshStatuses, setError])
 
+  const current = config
+
   // ── Start ────────────────────────────────────────────────────────────────────
-  const handleStartServer = useCallback(async (mapIndex?: number) => {
-    if (!config || isServerStarting) return
+  const handleStartServer = useCallback(async (mapIndex?: number, selected?: ServerConfig, startupId?: string) => {
+    const config = selected ?? current
+    if (!config || isServerStarting || isServerStopping) return
+    const maps = config.cluster_maps?.length ? config.cluster_maps : ['TheIsland_WP']
 
     // Block start when offline — ARK servers cannot run without internet.
     // The operator can opt out in Options → General → Internet.
     const allowOffline = config.network?.allow_start_without_internet ?? false
-    if (!online && !allowOffline) {
-      setError('No internet connection — cannot start servers. Reconnect and try again, or disable the check in Options → General → Internet.')
+    const connected = startupId ? await invoke<boolean>('check_internet') : online
+    if (!connected && !allowOffline) {
+      if (selected) throw Error('Sin conexión a internet. Revisa la red antes de iniciar.')
+      setError('Sin conexión a internet.')
       return
     }
-    if (!online && allowOffline) {
+    if (!connected && allowOffline) {
       // Surface a one-shot info so the user knows they bypassed the guard.
       setError('⚠ Started without internet — ARK may fail to log into EOS/Steam servers until connection is restored.')
     }
 
-    const targetIndices: number[] = mapIndex !== undefined
-      ? [mapIndex]
-      : alwaysOnIndices()
-
-    if (targetIndices.length === 0) return
-
-    // Block if all targets already running
-    const toStart = targetIndices.filter((i) => !mapStatuses.find((s) => s.map_index === i)?.running)
-    if (toStart.length === 0) return
-
     try {
       setIsServerStarting(true)
       setError(null)
+      // Recheck the requested profile, never reuse a previous selection's status.
+      const statuses = await invoke<MapInstanceStatus[]>('get_cluster_instance_status', { config })
+      const stopped = maps.map((_, i) => i).filter(i =>
+        (mapIndex === undefined || i === mapIndex) && !statuses.some(s => s.map_index === i && s.running))
+      const dormant = (i: number) => mapIndex === undefined && onDemandEnabled && onDemandMaps.includes(maps[i])
+      const toStart = stopped.filter(i => !dormant(i))
+      const dormantIndices = stopped.filter(dormant)
+      if (!stopped.length) return 'Los puertos de los mapas ya están en uso.'
 
       // ── Auto-update before start ────────────────────────────────────────
       // The Steam buildid must match before ARK can show up in the official
       // server browser. Compare against Steam once, and if a fresh build is
       // available, run SteamCMD before `start_server` actually fires.
-      if (config.network?.auto_update_before_start && online) {
+      if (config.network?.auto_update_before_start && connected) {
         try {
           const info = await invoke<import('../types').ServerVersionInfo>('check_server_version', { config })
           if (info.needs_update) {
@@ -184,124 +179,85 @@ export function useServerLifecycle({ config, setSaving, setError, online = true 
         }
       }
 
-      const activeMods = config.mods?.active_mods ?? []
-      if (activeMods.length > 0) {
-        try {
-          const unavailable = await invoke<string[]>('check_mods_available', { modIds: activeMods })
-          if (unavailable.length > 0) {
-            const ok = confirm(
-              `⚠️ Los siguientes mods no están disponibles en CurseForge:\n\n${unavailable.join(', ')}\n\n¿Continuar de todos modos?`
-            )
-            if (!ok) return
-          }
-        } catch { /* ignore */ }
-      }
-
+      // Each native launch path synchronizes and verifies its own mod set.
       setSaving(true)
-      await invoke('save_config', { config })
+      if (startupId) await invoke('save_config_for_profile', { id: startupId, config })
+      else await invoke('save_config', { config })
       setSaving(false)
 
-      // On-demand stubs for dormant maps (full start only)
-      if (mapIndex === undefined) {
-        const dormantIndices = maps
-          .map((mapId, i) => ({ mapId, i }))
-          .filter(({ mapId }) => onDemandEnabled && onDemandMaps.includes(mapId))
-          .map(({ i }) => i)
-
-        for (const idx of dormantIndices) {
-          try {
-            await invoke('enable_on_demand', { config, mapIndex: idx, autoShutdownMin })
-            logger.info(`On-demand stub started for map index ${idx}`)
-          } catch (err) {
-            logger.warn(`Failed to start stub for map index ${idx}`, err)
-          }
-        }
-
-        if (dormantIndices.length > 0 && toStart.length === 0) {
-          setStubsRunning(true)
-        }
+      for (const idx of dormantIndices) {
+        await invoke('enable_on_demand', { config, mapIndex: idx, autoShutdownMin })
+        setStubsRunning(true)
       }
-
       setStartingMaps(new Set(toStart))
 
-      if (mapIndex !== undefined || !isCluster) {
-        for (const idx of toStart) {
-          const msg = await invoke<string>('start_server_instance', { config, mapIndex: idx })
-          logger.info('Instance start', msg)
-        }
+      if (maps.length > 1 && toStart.length === maps.length) {
+        await invoke('start_server', { config, clusterDelaySec: clusterStartDelaySec })
       } else {
-        const normalConfig: ServerConfig = {
-          ...config,
-          cluster_maps: toStart.map((i) => maps[i]),
+        // Partial clusters must keep the original index for their port allocation.
+        for (const [order, idx] of toStart.entries()) {
+          if (order && clusterStartDelaySec) await new Promise(resolve => setTimeout(resolve, clusterStartDelaySec * 1000))
+          await invoke('start_server_instance', { config, mapIndex: idx })
         }
-        const msg = await invoke<string>('start_server', { config: normalConfig, clusterDelaySec: clusterStartDelaySec })
-        logger.info('Cluster start result', msg)
       }
-
       recordModsActive(config.mods?.active_mods ?? [])
-      await refreshStatuses()
+      if (!selected) await refreshStatuses()
       setError(null)
+      return toStart.length ? 'Inicio solicitado. Verificando los puertos…' : 'Mapas preparados bajo demanda.'
     } catch (err) {
       setSaving(false)
       const msg = err instanceof Error ? err.message : String(err)
       logger.error('Failed to start server', err)
-      setError(`Server start failed: ${msg}`)
+      if (selected) throw err
+      setError(`Error al iniciar: ${msg}`)
     } finally {
       setStartingMaps(new Set())
       setIsServerStarting(false)
     }
   }, [
-    config, isServerStarting, online, mapStatuses, maps, isCluster,
-    alwaysOnIndices, onDemandEnabled, onDemandMaps, autoShutdownMin,
+    current, isServerStarting, isServerStopping, online, onDemandEnabled, onDemandMaps, autoShutdownMin,
     clusterStartDelaySec, setSaving, setError, recordModsActive, refreshStatuses,
   ])
 
   // ── Stop ─────────────────────────────────────────────────────────────────────
   const handleStopServer = useCallback(async (mapIndex?: number) => {
-    if (!config || isServerStopping) return
+    if (!config || isServerStopping || isServerStarting) return
 
     const runningIndices = mapStatuses.filter((s) => s.running).map((s) => s.map_index)
     const targetIndices: number[] = mapIndex !== undefined
       ? [mapIndex]
       : runningIndices
 
-    if (targetIndices.length === 0) return
+    if (targetIndices.length === 0 && !stubsRunning) return
 
     try {
       setIsServerStopping(true)
       setStoppingMaps(new Set(targetIndices))
 
-      if (mapIndex !== undefined || (isCluster && targetIndices.length < runningIndices.length)) {
-        for (const idx of targetIndices) {
-          try {
-            const msg = await invoke<string>('stop_server_instance', { config, mapIndex: idx })
-            logger.info('Instance stop', msg)
-          } catch (err) {
-            logger.warn(`stop_server_instance failed for index ${idx}`, err)
-          }
-        }
-      } else {
+      const failures: string[] = []
+      for (const idx of targetIndices) {
         try {
-          const msg = await invoke<string>('stop_server', { config })
-          logger.info('Server stop result', msg)
+          const msg = await invoke<string>('stop_server_instance', { config, mapIndex: idx })
+          logger.info('Instance stop', msg)
         } catch (err) {
-          logger.warn('stop_server RCON error (continuing with stub teardown)', err)
+          failures.push(String(err))
         }
-        await invoke('disable_all_on_demand').catch(() => {})
+      }
+      if (mapIndex === undefined && stubsRunning) {
+        await invoke('disable_all_on_demand')
         setStubsRunning(false)
       }
-
       await refreshStatuses()
-      setError(null)
+      setError(failures.length ? failures.join(' · ') : null)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       logger.warn('handleStopServer error', err)
-      setError(`Server stop failed: ${msg}`)
+      setError(`Error al detener el servidor: ${msg}`)
     } finally {
       setStoppingMaps(new Set())
       setIsServerStopping(false)
     }
-  }, [config, isServerStopping, mapStatuses, isCluster, setError, refreshStatuses])
+  }, [config, isServerStopping, isServerStarting, mapStatuses, setError, refreshStatuses, stubsRunning])
 
   return {
     serverRunning,

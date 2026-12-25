@@ -1,8 +1,8 @@
-# ARK ASA Configuration Manager
+# ARK ASA Server Manager
 
 **Professional Server Configuration UI for ARK: Survival Ascended · v2.1**
 
-[![Release](https://img.shields.io/github/v/release/maxiusofmaximus/ArkASA-Servidor-Dedicado)](https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/releases)
+[![Release](https://img.shields.io/github/v/release/maxiusofmaximus/ark-asa-server-manager)](https://github.com/maxiusofmaximus/ark-asa-server-manager/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A modern, desktop application built with **Rust + Tauri + React** for managing ARK Survival Ascended dedicated servers with an intuitive, game-like interface inspired by the official ARK UI.
@@ -32,7 +32,7 @@ A modern, desktop application built with **Rust + Tauri + React** for managing A
 
 ### ⚡ Super Quick (30 seconds)
 
-1. Download installer from [GitHub Releases](https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/releases)
+1. Download installer from [GitHub Releases](https://github.com/maxiusofmaximus/ark-asa-server-manager/releases)
 2. Run the `.exe` file
 3. Follow on-screen prompts
 4. Open the app and start configuring!
@@ -84,7 +84,7 @@ pnpm run tauri:build
 ## 📁 Project Structure
 
 ```
-ArkASA-Servidor-Dedicado/
+ark-asa-server-manager/
 ├── crates/ark-core/src/         # Platform-agnostic core (no Tauri/OS deps)
 │   ├── config/                  # Configuration module
 │   │   ├── schema.rs           # Data structures + ConnectionMethod enum

@@ -27,6 +27,7 @@ export default function ActionBar({
   onStopServer,
   isSaving = false,
   autoSave = true,
+  isServerRunning,
   isServerStarting = false,
   isServerStopping = false,
   canUndo = false,
@@ -61,13 +62,13 @@ export default function ActionBar({
     } catch { /* error shown in App */ }
   }
 
-  const startDisabled = isServerStarting || !online
-  const stopDisabled  = isServerStopping
+  const startDisabled = isServerStarting || isServerStopping || !online
+  const stopDisabled  = isServerStopping || isServerStarting
 
   const runningMaps = mapStatuses.filter((s) => s.running)
   const stoppedMaps = mapStatuses.filter((s) => !s.running)
   const isCluster = mapStatuses.length > 1
-  const anyRunning = runningMaps.length > 0
+  const anyRunning = runningMaps.length > 0 || !!isServerRunning
   const anyStopped = stoppedMaps.length > 0
 
   return (

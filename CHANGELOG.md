@@ -6,6 +6,27 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [v2.2.0] — 2026-12-25 — ARK ASA Server Manager
+
+### Changed
+- **Nuevo nombre: ARK ASA Server Manager** (antes ARK ASA Config Manager). La
+  carpeta de datos no cambia, así que se conservan perfiles y ajustes. Windows
+  la trata como otra app: si tienes la anterior, desinstálala.
+- Interfaz renovada: menú, opciones, directorio de mapas y editor.
+
+### Added
+- Mods desde la API oficial de CurseForge: descarga aislada, comprobación de
+  huellas y análisis con Microsoft Defender antes de instalar.
+- Inicio con Windows, opcional. Una sola ventana abierta a la vez.
+
+### Fixed
+- La app no abría («Could not find the WebView2 Runtime») cuando Edge dejaba
+  desfasado el registro de WebView2.
+- Catálogo de mods: se corrigieron los ID que apuntaban a otros proyectos
+  (ver `docs/auditoria-curseforge-2026-12-15.md`).
+
+---
+
 ## [Unreleased] — Steam-install migration · `ark-config` CLI · ASA password fix
 
 ### Changed

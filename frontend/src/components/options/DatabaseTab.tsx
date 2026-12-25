@@ -1,3 +1,4 @@
+import OptionPages from './OptionPages'
 import { useState, useEffect } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { Section, Field, Select } from '../ui/OptionsUI'
@@ -133,7 +134,8 @@ export default function DatabaseTab() {
   const backendOptions = backends.map((b) => ({ value: b.key, label: b.label }))
 
   return (
-    <>
+    <div className="db-workspace">
+      <OptionPages>
       <Section title={tk('section_db_backend', 'Audit-log database')}>
         <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
           {tk('db_intro',
@@ -153,12 +155,12 @@ export default function DatabaseTab() {
           const sel = backends.find((b) => b.key === cfg.backend)
           return sel ? (
             <p className={`text-[10px] leading-relaxed ${sel.local ? 'text-ark-cyan/50' : 'text-amber-400/70'}`}>
-              {sel.implemented ? '•' : '⚠'} {sel.note}
+              {sel.implemented ? '•' : '⚠'} {tk('db_hint_' + sel.key, sel.note)}
             </p>
           ) : null
         })()}
         <Field
-          label={cfg.backend === 'sqlite' ? 'File path' : 'URL'}
+          label={cfg.backend === 'sqlite' ? tk('db_path','File path') : 'URL'}
           value={cfg.url}
           onChange={(v) => {
             setCfg({ ...cfg, url: v })
@@ -176,7 +178,7 @@ export default function DatabaseTab() {
               setCfg({ ...cfg, api_key: v })
               setStatus('idle')
             }}
-            placeholder="paste from BaaS dashboard"
+            placeholder={tk('db_paste','Paste the provider key')}
             type="password"
           />
         )}
@@ -221,13 +223,15 @@ export default function DatabaseTab() {
           <p className="text-[10px] text-ark-cyan/50">
             {tk('db_active_backend', 'Active backend')}: <span className="text-white/70">{dao.backend}</span> —{' '}
             {dao.ready
-              ? <span className="text-emerald-400">ready</span>
-              : <span className="text-red-400">not initialised</span>}
+              ? <span className="text-emerald-400">{tk('db_ready','Ready')}</span>
+              : <span className="text-red-400">{tk('db_off','Not initialized')}</span>}
             {!dao.ready && dao.detail ? ` · ${dao.detail}` : ''}
           </p>
         )}
       </Section>
 
+      </OptionPages>
+      <OptionPages>
       <Section title={tk('section_db_notes', 'Behaviour')}>
         <ul className="text-ark-cyan/45 text-[11px] space-y-1.5 list-disc pl-5">
           <li>{tk('db_note_1', 'SQLite is the default and persists in APPDATA/ARK ASA Config Manager.')}</li>
@@ -261,13 +265,14 @@ export default function DatabaseTab() {
               )}
             </div>
             {deployLog && (
-              <pre className="text-[10px] bg-black/40 text-ark-cyan/60 p-3 rounded font-mono max-h-40 overflow-y-auto whitespace-pre-wrap leading-tight border border-ark-cyan/5">
+              <pre className="text-[10px] bg-black/40 text-ark-cyan/60 p-3 rounded font-mono whitespace-pre-wrap break-all whitespace-pre-wrap leading-tight border border-ark-cyan/5">
                 {deployLog}
               </pre>
             )}
           </div>
         </Section>
       )}
-    </>
+      </OptionPages>
+    </div>
   )
 }

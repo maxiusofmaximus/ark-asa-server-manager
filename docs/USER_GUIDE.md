@@ -1,4 +1,4 @@
-# 📖 Guía Completa del Usuario - ARK ASA Configuration Manager
+# 📖 Guía Completa del Usuario - ARK ASA Server Manager
 
 > **Para usuarios que quieren dominar TODAS las opciones y funcionalidades**
 
@@ -25,7 +25,7 @@
 
 ```
 ┌─────────────────────────────────────────────────┐
-│  [ARK LOGO]  ARK ASA Configuration Manager  [🔧]│
+│  [ARK LOGO]  ARK ASA Server Manager  [🔧]│
 ├─────────────────────────────────────────────────┤
 │ [ARKS] [MOD SETTINGS] [GAME RULES] [ADVANCED]   │
 ├────────────────────┬──────────────────────────┤
@@ -157,84 +157,28 @@ RCON Port (27020 TCP):
 
 ---
 
-## Pestaña MOD SETTINGS
+## Mods en Windows
 
-**Aquí agregas y configuras mods de CurseForge.**
+### Catálogo
 
-### Sub-tab: Active Mods
+1. Configura la clave de [CurseForge](https://console.curseforge.com/) en el catálogo. El gestor la guarda en las credenciales de Windows.
+2. Busca por nombre, ID de proyecto o enlace de la ficha oficial. La página muestra el número en **Project ID**. El ID de un archivo identifica una versión distinta del proyecto.
+3. Agrega los mods al perfil y revisa el orden en **Activos**.
 
-Muestra los mods que el servidor cargan cuando arranca.
+### Instalación y actualizaciones
 
-| Opción | Qué hace |
-|--------|----------|
-| **Mod ID List** | Lista de IDs (números) |
-| **Add Mod** | Agregar nuevo mod |
-| **Remove Mod** | Eliminar mod de la lista |
-| **Refresh from CurseForge** | Actualizar metadatos de mods |
+Usa **Mods → Activos → Instalar o actualizar** con el servidor detenido. El gestor también comprueba las versiones antes del arranque. Requiere conexión, una clave válida y permisos para instalar en la carpeta del servidor. Si hay que cambiar los archivos, detén todas las instancias de ARK.
 
-**Cómo agregar un mod:**
+El gestor consulta la [API de CurseForge](https://docs.curseforge.com/rest-api/) y busca un ZIP estable de Windows Server entre los 50 archivos más recientes. Rechaza proyectos sin autorización de distribución, descargas de más de 2 GiB y archivos que excedan 4 GiB al descomprimirse.
 
-1. Haz clic en "Add Mod"
-2. Se abre un campo de entrada
-3. Escribe el ID del mod (solo números)
-4. Presiona Enter o click fuera
-5. La app verifica que exista
-6. Si existe, aparece el nombre y descripción
-7. Guarda con "SAVE SETTINGS"
+- Cada descarga se realiza en un AppContainer temporal. La clave de la API permanece en el gestor.
+- El gestor comprueba el tamaño y el SHA-1 de CurseForge. Microsoft Defender analiza el ZIP y el contenido descomprimido antes de la instalación.
+- La carpeta administrada se publica con permisos de lectura y ejecución, sin permisos de escritura ordinaria. El gestor verifica los permisos y las huellas SHA-256 en cada inicio con mods. Si falla un control, se cancela el inicio.
+- El gestor conserva la carpeta anterior junto a Mods con el prefijo `.asa-previous-`. Estas copias ocupan espacio. No sobrescribe una instalación externa sin registro del gestor.
 
-**¿De dónde obtengo el ID?**
+**Analizar con Defender** revisa la carpeta local. **Inspección aislada** abre una sesión opcional de Windows Sandbox sin red para examinar los archivos en modo de solo lectura. Ninguna de estas acciones ejecuta el mod.
 
-1. Ve a: https://www.curseforge.com/ark-survival-ascended/mods
-2. Busca tu mod
-3. Mira la URL: `https://www.curseforge.com/ark-survival-ascended/mods/IDAQUI`
-4. Ese número es el ID
-5. Cópialo
-
-**Información que ve:**
-
-| Campo | Significado |
-|-------|---|
-| **Download Count** | Cuánta gente lo descargó |
-| **Category** | Tipo de mod (Weapons, Buildings, QoL, etc.) |
-| **PC-Only?** | ¿Solo el servidor lo necesita? |
-| **Last Updated** | Cuándo fue actualizado por última vez |
-
-**Restricciones:**
-- ID debe ser numérico (sin letras, caracteres especiales)
-- No puedes tener IDs duplicados
-- Un mod no puede estar 2 veces en la lista
-- Máximo ~200 mods (depende del servidor)
-
-### Sub-tab: Available Mods
-
-Navegador de mods de CurseForge.
-
-| Opción | Qué hace |
-|--------|----------|
-| **Search** | Buscar por nombre |
-| **Category Filter** | Filtrar por tipo |
-| **Sort** | Ordenar por descargas, fecha, etc. |
-| **Pagination** | Ir a página siguiente |
-
-**Categorías populares:**
-
-| Categoría | Ejemplos |
-|-----------|----------|
-| **Weapons** | Armas nuevas, balanceo |
-| **Structures** | Construcciones, decoraciones |
-| **Quality of Life** | Mejoras de interfaz, comodidad |
-| **Creatures** | Dinosaurios nuevos |
-| **Gameplay** | Mecánicas nuevas |
-
-**API Key:**
-
-Si alcanzas límite de búsquedas (no es común):
-
-1. Ve a: https://www.curseforge.com/account/settings/api
-2. Crea una API Key (gratis)
-3. Cópiala
-4. En la app → OPTIONS → pega la key
-5. Ya puedes hacer más búsquedas
+La protección cubre las rutas administradas por el gestor. No desactiva el actualizador interno de ARK. Si el juego requiere modificar la carpeta para cargar contenido, puede fallar el arranque. Un análisis sin alertas no garantiza que un mod sea inocuo.
 
 ---
 

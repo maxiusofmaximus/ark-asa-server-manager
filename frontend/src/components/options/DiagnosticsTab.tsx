@@ -1,3 +1,4 @@
+import OptionPages from './OptionPages'
 /**
  * DiagnosticsTab — Options modal ➜ Diagnostics
  *
@@ -49,6 +50,7 @@ function statusIcon(s: string): string {
 }
 
 function CheckRow({ check }: { check: DiagCheck }) {
+  const { tk } = useI18n()
   const c = statusColor(check.status)
   return (
     <div
@@ -68,10 +70,10 @@ function CheckRow({ check }: { check: DiagCheck }) {
           </span>
           <div className="min-w-0">
             <p className="text-xs font-bold tracking-wider uppercase" style={{ color: c }}>
-              {check.label}
+              {tk('diag_label_' + check.key, check.label)}
               {check.repaired && (
                 <span className="ml-2 text-ark-cyan/70 normal-case font-normal tracking-normal">
-                  · repaired
+                  · {tk('diag_fixed_marker', 'Repaired')}
                 </span>
               )}
             </p>
@@ -86,7 +88,7 @@ function CheckRow({ check }: { check: DiagCheck }) {
           className="text-[10px] font-bold tracking-widest uppercase px-2 py-1 rounded flex-shrink-0"
           style={{ color: c, background: `${c}15`, border: `1px solid ${c}33` }}
         >
-          {check.status}
+          {tk('check_' + check.status, check.status)}
         </span>
       </div>
     </div>
@@ -109,13 +111,11 @@ export default function DiagnosticsTab({ config }: { config: ServerConfig | null
     run,
   } = useDiagnostics(status)
 
-  const lastTickLabel = useMemo(() => {
-    if (!report) return null
-    return null
-  }, [report])
+
 
   return (
-    <div className="space-y-5">
+    <div className="diagnostic-workspace">
+      <OptionPages>
       <div className="space-y-1.5">
         <p className="text-ark-cyan/60 text-[10px] font-bold tracking-widest uppercase">
           {tk('section_diagnostics', 'Server Diagnostics')}
@@ -126,15 +126,15 @@ export default function DiagnosticsTab({ config }: { config: ServerConfig | null
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-ark-cyan/45 text-[10px] uppercase tracking-widest font-bold">Paths in use</p>
+        <p className="text-ark-cyan/45 text-[10px] uppercase tracking-widest font-bold">{tk('paths_used','Paths in use')}</p>
         <div className="font-mono text-[11px] text-ark-cyan/60 space-y-0.5 break-all">
           <p>
             <span className="text-ark-cyan/35">server_dir&nbsp;  </span>
-            {paths.server_dir || <span className="text-red-400/70">∅ not configured</span>}
+            {paths.server_dir || <span className="text-red-400/70">∅ {tk('not_configured','Not configured')}</span>}
           </p>
           <p>
             <span className="text-ark-cyan/35">steam_cmd_dir&nbsp;</span>
-            {paths.steam_cmd_dir || <span className="text-red-400/70">∅ not configured</span>}
+            {paths.steam_cmd_dir || <span className="text-red-400/70">∅ {tk('not_configured','Not configured')}</span>}
           </p>
         </div>
       </div>
@@ -160,7 +160,7 @@ export default function DiagnosticsTab({ config }: { config: ServerConfig | null
             border: '1px solid rgba(250,204,21,0.35)',
             color: 'rgba(250,204,21,0.85)',
           }}
-          title="Patches GameUserSettings.ini Culture=en and refreshes EOS trust root.  Steam validate is left manual."
+          title={tk('diagnostics_tip','Updates Culture=en and EOS trust. Steam validation is manual.')}
         >
           {repairing
             ? tk('diagnostics_repairing', '✦ REPAIRING…')
@@ -168,6 +168,8 @@ export default function DiagnosticsTab({ config }: { config: ServerConfig | null
         </button>
       </div>
 
+      </OptionPages>
+      <OptionPages>
       {error && (
         <div
           className="rounded-md px-4 py-3 text-[11px] font-mono break-words"
@@ -202,7 +204,7 @@ export default function DiagnosticsTab({ config }: { config: ServerConfig | null
             }}
           >
             <p className="font-bold tracking-widest uppercase">
-              {report.overall_ok ? '✓ ALL OK' : '! NEEDS ATTENTION'}
+              {report.overall_ok ? tk('diag_pass','✓ All OK') : tk('diag_attention','Needs attention')}
             </p>
             <p className="mt-1 font-mono normal-case tracking-normal text-[11px]">
               {report.summary}
@@ -211,7 +213,7 @@ export default function DiagnosticsTab({ config }: { config: ServerConfig | null
         </div>
       )}
 
-      {lastTickLabel && null}
+      </OptionPages>
     </div>
   )
 }

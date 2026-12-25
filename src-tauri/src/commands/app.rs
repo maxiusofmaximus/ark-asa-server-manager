@@ -20,16 +20,47 @@ pub struct PingState(pub Mutex<Option<tokio::task::JoinHandle<()>>>);
 
 pub struct TrayState {
     pub minimize_to_tray: AtomicBool,
+    pub listener_ready: AtomicBool,
 }
 
 #[tauri::command]
-pub fn set_minimize_to_tray(state: tauri::State<Arc<TrayState>>, enabled: bool) {
+pub fn set_minimize_to_tray(state: tauri::State<Arc<TrayState>>, enabled: bool, listener_ready: Option<bool>) {
     state.minimize_to_tray.store(enabled, Ordering::SeqCst);
+    if let Some(ready) = listener_ready {
+        state.listener_ready.store(ready, Ordering::SeqCst);
+    }
 }
 
 #[tauri::command]
-pub fn quit_app(app: tauri::AppHandle) {
+pub async fn quit_app(app: tauri::AppHandle, config: Option<ServerConfig>) -> Result<(), String> {
+    if let Some(config) = config {
+        if let Err(error) = super::config::save_config(app.clone(), config).await {
+            show_manager(&app);
+            return Err(error);
+        }
+    }
     app.exit(0);
+    Ok(())
+}
+
+pub(crate) fn show_manager(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.unminimize();
+        }
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub(crate) fn request_manager_exit(app: &tauri::AppHandle) {
+    // Before the editor mounts there are no pending changes to flush.
+    if !app.state::<Arc<TrayState>>().listener_ready.load(Ordering::SeqCst) {
+        app.exit(0);
+    } else if let Err(error) = app.emit("tray-quit", ()) {
+        log::error!("Could not request manager exit: {error}");
+        show_manager(app);
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -53,6 +84,7 @@ pub async fn enable_on_demand(
     let args = build_launch_args(&config, &map, map_index);
 
     let params = stub::MapLaunchParams {
+        active_mods: config.mods.active_mods.clone(),
         map:            map.clone(),
         exe:            config.paths.ark_exe(),
         launch_params:  args.url_params,

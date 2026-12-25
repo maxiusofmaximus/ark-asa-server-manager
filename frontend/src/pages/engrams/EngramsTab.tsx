@@ -1,3 +1,4 @@
+import { usePage, useViewportHeight } from '../../components/Pager'
 import React, { useState, useMemo } from 'react'
 import { useConfigStore, type ConfigStore } from '../../stores/configStore'
 import { useShallow } from 'zustand/react/shallow'
@@ -7,7 +8,7 @@ import { ENGRAMS_DB } from './data/engrams-db'
 const CATEGORIES = ['All', ...Array.from(new Set(ENGRAMS_DB.map(e => e.category)))]
 
 export default function EngramsTab() {
-  const { config, setConfig } = useConfigStore(useShallow((s: ConfigStore) => ({ config: s.config, setConfig: s.setConfig })))
+  const { config, setConfig } = useConfigStore(useShallow((s: ConfigStore) => ({ config: s.config, setConfig: s.updateConfig })))
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
   const [customId, setCustomId] = useState('')
@@ -18,7 +19,7 @@ export default function EngramsTab() {
 
   const updateAdvanced = (patch: Partial<AdvancedConfig>) => {
     if (!config) return
-    setConfig({ ...config, advanced: { ...config.advanced, ...patch } })
+    setConfig({ advanced: { ...config.advanced, ...patch } })
   }
 
   const toggleOnlySpecific = () => {
@@ -57,6 +58,9 @@ export default function EngramsTab() {
     return { id, name: db?.name, level: db?.level_required, category: db?.category }
   })
 
+  const height = useViewportHeight()
+  const db = usePage(filteredDB.length, Math.max(2, Math.floor((height - 427) / 41)), category + search)
+  const unlock = usePage(autoUnlock.length, Math.max(2, Math.floor((height - 433) / 48)))
   return (
     <div className="flex gap-4 px-8 py-6 pb-24">
       {/* Left: DB browser */}
@@ -92,37 +96,25 @@ export default function EngramsTab() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search engrams..."
+            placeholder="Buscar engramas…"
             className="flex-1 min-w-0 bg-transparent border border-ark-cyan/25 text-ark-cyan/80 text-sm px-3 py-1.5 rounded focus:outline-none focus:border-ark-cyan/60 placeholder-ark-cyan/25"
           />
-          <div className="flex gap-1 flex-wrap">
-            {CATEGORIES.map(cat => (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`text-[10px] px-2 py-1 rounded transition border ${
-                  category === cat
-                    ? 'border-ark-cyan/60 bg-ark-cyan/15 text-ark-cyan font-bold'
-                    : 'border-ark-cyan/20 text-ark-cyan/45 hover:border-ark-cyan/40 hover:text-ark-cyan/70'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+          <select value={category} aria-label="Categoría de engramas" onChange={e => setCategory(e.target.value)}>
+            {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+          </select>
         </div>
 
         {/* Engram DB table */}
         <div className="ark-panel rounded-lg overflow-hidden flex-1">
           <div className="bg-ark-secondary/40 px-4 py-2 border-b border-ark-cyan/20 flex justify-between">
-            <span className="text-ark-cyan/70 text-xs font-bold tracking-widest uppercase">Engram Database ({filteredDB.length})</span>
-            <span className="text-ark-cyan/30 text-xs">Click + to auto-unlock on server start</span>
+            <span className="text-ark-cyan/70 text-xs font-bold tracking-widest uppercase">Engramas ({filteredDB.length})</span>
+            {db.pager}
           </div>
           <div className="ark-scroll overflow-y-auto" style={{ maxHeight: 'calc(100vh - 400px)' }}>
             {filteredDB.length === 0 ? (
               <div className="p-6 text-ark-cyan/40 text-sm text-center">No engrams match your search.</div>
             ) : (
-              filteredDB.map(engram => {
+              filteredDB.slice(db.start, db.end).map(engram => {
                 const isUnlocked = autoUnlock.includes(engram.id)
                 return (
                   <div key={engram.id} className={`flex items-center gap-3 px-4 py-2 border-b border-ark-cyan/10 hover:bg-ark-secondary/15 transition ${isUnlocked ? 'bg-ark-cyan/5' : ''}`}>
@@ -158,7 +150,7 @@ export default function EngramsTab() {
       <div className="w-72 flex flex-col gap-3 flex-shrink-0">
         {/* Custom ID input */}
         <div className="ark-panel rounded-lg p-3">
-          <h3 className="text-ark-cyan/70 text-xs font-bold tracking-widest uppercase mb-2">Add by ID</h3>
+          <h3 className="text-ark-cyan/70 text-xs font-bold tracking-widest uppercase mb-2">Agregar por ID</h3>
           <div className="flex gap-2">
             <input
               type="text"
@@ -175,9 +167,9 @@ export default function EngramsTab() {
 
         {/* Auto-unlock list */}
         <div className="ark-panel rounded-lg overflow-hidden flex-1">
-          <div className="bg-ark-secondary/40 px-3 py-2 border-b border-ark-cyan/20">
+          <div className="bg-ark-secondary/40 px-3 py-2 border-b border-ark-cyan/20 flex justify-between items-center">{unlock.pager}
             <span className="text-ark-cyan/70 text-xs font-bold tracking-widest uppercase">
-              Auto-Unlock ({autoUnlock.length})
+              Desbloqueo ({autoUnlock.length})
             </span>
           </div>
           <div className="ark-scroll overflow-y-auto" style={{ maxHeight: 'calc(100vh - 360px)' }}>
@@ -187,7 +179,7 @@ export default function EngramsTab() {
                 Click + on any engram to auto-unlock it for all players.
               </div>
             ) : (
-              enrichedAutoUnlock.map(({ id, name, level, category: _cat }) => (
+              enrichedAutoUnlock.slice(unlock.start, unlock.end).map(({ id, name, level, category: _cat }) => (
                 <div key={id} className="flex items-center gap-2 px-3 py-2 border-b border-ark-cyan/10 hover:bg-ark-secondary/15 transition">
                   <div className="flex-1 min-w-0">
                     {name ? (

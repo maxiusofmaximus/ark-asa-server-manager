@@ -7,7 +7,7 @@ interface PveTabProps {
   config: ServerConfig
 }
 
-export default function PveTab({ config }: PveTabProps) {
+export default function usePveTab({ config }: PveTabProps) {
   const updatePve = useConfigUpdate('pve')
 
   const col1 = [
@@ -96,27 +96,15 @@ export default function PveTab({ config }: PveTabProps) {
     },
   ]
 
-  return (
-    <div className="px-8 py-6">
-      <div className="grid grid-cols-2 gap-4">
-        {[col1, col2].map((col, ci) => (
-          <div key={ci} className="ark-panel rounded-lg overflow-hidden">
-            <div className="ark-scroll overflow-y-auto max-h-[calc(100vh-280px)]">
-              {col.map((s, i) => (
-                <SettingRow
-                  key={i}
-                  label={s.label}
-                  value={s.value}
-                  type={s.type}
-                  onChange={s.onChange as any}
-                  step={(s as any).step}
-                  testId={`pve-${s.label.toLowerCase().replace(/ /g, '-')}`}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
+  return [...col1, ...col2].map((s, i) => (
+    <SettingRow
+      key={i}
+      label={s.label}
+      value={s.value}
+      type={s.type}
+      onChange={s.onChange as any}
+      step={(s as any).step}
+      testId={`pve-${s.label.toLowerCase().replace(/ /g, '-')}`}
+    />
+  ))
 }

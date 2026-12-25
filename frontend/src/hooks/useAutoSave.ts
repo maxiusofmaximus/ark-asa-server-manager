@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { invoke } from '../services/tauri'
+import { useConfigStore } from '../stores/configStore'
 import { logger } from '../services/logger'
 import type { ServerConfig } from '../types'
 
@@ -18,7 +19,10 @@ export function useAutoSave(config: ServerConfig | null, enabled: boolean): void
     if (!config || !enabled) return
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
-      invoke('save_config', { config }).catch((err) =>
+      invoke('save_config', { config }).then(() => {
+        const state = useConfigStore.getState()
+        if (state.history.includes(config)) state.setSavedConfig(config)
+      }).catch((err) =>
         logger.warn('Auto-save failed', err)
       )
     }, DELAY_MS)

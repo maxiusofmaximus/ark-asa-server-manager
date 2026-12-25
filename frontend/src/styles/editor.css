@@ -1,0 +1,208 @@
+.editor {
+  --edge: 1px solid #52dff844;
+  --glass: linear-gradient(125deg, #052235f2, #031424e8);
+  font: 14px "Segoe UI", sans-serif;
+  color: #e6faff;
+  margin: 0 3vw;
+  padding-top: 34px;
+}
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+  margin-bottom: 16px;
+  border-bottom: var(--edge);
+}
+.editor-toolbar strong {
+  font: 600 clamp(16px,1.6vw,24px) "Bahnschrift","Segoe UI",sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+}
+.editor-toolbar > button, .page-picker button {
+  color: #adefff;
+  border: 1px solid #30c9e96b;
+  background: #052939da;
+  padding: 8px 15px;
+  border-radius: 4px;
+  font: 600 12px "Segoe UI",sans-serif;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+.editor-toolbar input[type=search] {
+  background: #02111ee8;
+  border: var(--edge);
+  color: white;
+  border-radius: 4px;
+  width: clamp(190px,21vw,325px);
+  padding: 8px 12px;
+}
+.editor-toolbar input::placeholder { color: #a3c5d6 }
+.editor-body { display: grid; grid-template-columns: clamp(166px,16vw,242px) minmax(0,1fr); gap: 1.6vw }
+.editor aside, .editor .desk-card, .editor .ark-panel {
+  background: var(--glass);
+  border: var(--edge);
+  box-shadow: 0 8px 20px #0003;
+  border-radius: 6px;
+  backdrop-filter: none;
+}
+.editor aside { align-self: start; padding: 9px }
+.desk-nav { display: grid }
+.desk-nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+  color: #badbe7;
+  height: clamp(35px,5.85vh,57px);
+  text-align: left;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+}
+.desk-nav svg { width: 18px; flex-shrink: 0; color: #6ecfe3 }
+.desk-nav button[aria-current] { color: white; background: linear-gradient(90deg,#08738dba,#056f8b40); border-color: #69faff }
+.desk-status { display: grid; gap: 5px; margin: 8px 6px 0; padding: 10px 4px 4px; border-top: var(--edge); color: #9dc5d5; font-size: 12px }
+.desk-status span:first-child { color: #80e6f6 }
+.editor button:hover:enabled { background-color: #0d819954; color: white }
+.editor :focus-visible { outline: 2px solid #7cf4ff; outline-offset: -2px }
+.editor-content { min-width: 0 }
+.general-workspace, .map-workspace, .connection-workspace, .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1.25vw;
+  align-items: start;
+}
+.editor .desk-card h3, .map-options > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #90eaff;
+  text-transform: uppercase;
+  font: 600 13px "Bahnschrift","Segoe UI",sans-serif;
+  letter-spacing: .115em;
+  background: #0750696b;
+  height: 47px;
+  padding-inline: 18px;
+  border-bottom: var(--edge);
+}
+.editor [data-setting], .region-row, .setting-cell > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: clamp(46px,8vh,72px);
+  padding: 0 clamp(10px,1.25vw,22px);
+  border-bottom: 1px solid #7bd9ea1c;
+}
+.editor [data-setting] span, .region-row { color: #d8edf5; font-size: 14px; letter-spacing: .005em }
+.region-row span { color: #92bac7 }
+.editor [data-setting] input, .editor .setting-cell input, .editor button.text-right {
+  background: #010e1e91;
+  border: 1px solid #84dff934;
+  border-radius: 4px;
+  color: #acf4ff;
+  height: 33px;
+  padding: 4px 9px;
+  font: 500 14px "Segoe UI",sans-serif;
+  min-width: 65px;
+}
+.editor [data-setting] input:not([type=number]) { width: clamp(114px,12vw,260px) }
+.editor [data-setting] input:focus { border-color: #51e6ff }
+.editor [data-setting] .ml-3 { margin-left: 7px; padding-left: 6px }
+.editor [data-setting] .ml-3 button { font-size: 14px }
+.editor .desk-subnav { margin-bottom: 12px; display: flex; justify-content: space-between }
+.desk-subnav > div { flex: 1 }
+.editor .desk-subnav button { flex: 1 0 auto; letter-spacing: .02em; font-size: 12px; padding-block: 9px; background: #041b2cea; color: #a3cbe0 }
+.editor .desk-subnav button.text-white { color: white; background: #075368; border-color: #5edffb }
+.settings-grid { gap: 0; align-items: stretch }
+.settings-grid.single { grid-template-columns: 1fr }
+.settings-grid:not(.single) .setting-cell:nth-child(odd) { border-right: var(--edge) }
+.editor .setting-cell > div { height: 49px }
+.settings-grid.single .setting-cell > div { height: 66px }
+.setting-cell small { display: block; margin: 4px 1.25vw 0; color: #75cdde; line-height: 12px }
+.editor .setting-cell small + div { height: 45px }
+.editor .settings-grid.single .setting-cell small + div { height: 51px }
+.page-picker { display: flex; align-items: center; gap: 10px; color: #b0e7f3; font-size: 12px; justify-content: end; letter-spacing: .03em }
+.page-picker button { font-size: 18px; line-height: 22px; padding: 0 10px }
+.page-picker button:disabled { opacity: .4 }
+.map-workspace { grid-template-columns: minmax(0, .92fr) minmax(0,1.08fr) }
+.map-options > .grid { padding: 12px }
+.map-options > .grid button { min-height: 63px }
+.map-options > .grid button span:last-child { color: #e5f7fc !important }
+.map-workspace .desk-card > .mt-1 { border: 0 !important }
+.connection-workspace { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) }
+.editor-content > .px-8, .editor-content > .px-6 { padding: 0 }
+.editor-content .ark-scroll > div { padding-block: 5px }
+.editor-content .ark-scroll { overflow: visible; max-height: none !important }
+.editor-content[data-area=analytics] .ark-panel { padding: 11px 14px }
+.editor-content[data-area=analytics] .h-16 { height: clamp(30px,6vh,64px) }
+.editor-content[data-area=analytics] > div > * + * { margin-top: 12px }
+.editor-content[data-area=analytics] .text-white\/40 { color: #96b7cc }
+.editor-content[data-area=analytics] .grid { gap: 7px 12px }
+.editor-content[data-area=analytics] .text-2xl { font-size: 19px; line-height: 24px }
+@media(max-width:1150px) {
+  .editor { margin: 0 1.65vw }
+  .editor-body { gap: 12px }
+  .desk-nav button { font-size: 13px; gap: 8px; padding: 0 6px }
+  .editor [data-setting] span { font-size: 13px }
+  .editor [data-setting] .w-32 { width: 114px }
+  .editor [data-setting] .ml-3 { margin-left: 3px; padding-left: 2px }
+  .editor-toolbar { gap: 8px }
+  .editor .desk-subnav button { padding-inline: 4px; font-size: 11px }
+  .connection-workspace { grid-template-columns: minmax(0,1fr) minmax(0,1fr) }
+  .connection-workspace > .ark-panel { padding: 9px }
+}
+@media(max-height:670px) {
+  .editor { padding-top: 24px }
+  .editor-toolbar { margin-bottom: 8px; height: 50px }
+  .editor .desk-card h3 { height: 38px }
+  .desk-nav button { height: 34px }
+  .map-options > .grid button { padding: 5px; min-height: 49px }
+  .editor-content[data-area=analytics] > div > * + * { margin-top: 6px }
+  .editor-content[data-area=analytics] .ark-panel { padding: 6px 9px }
+}
+
+.mod-setup { display:grid; grid-template-columns: 1.45fr 1fr; gap:14px; align-items:start }
+.editor .mod-setup .ark-panel { padding: 14px; margin: 0 }
+.editor .mod-setup .ark-panel > * + * { margin-top: 9px }
+.editor .mod-setup input { min-width:0; width:100% }
+.editor-content[data-area=engrams] select { width: 35%; min-width: 90px; font-size:12px; background:#071e30 }
+.editor-content[data-area=engrams] input { min-width:0 }
+.editor .setting-cell .flex-col span { color:#9fbed0; margin-bottom:0 }
+/* Only resizing the window should move the tab strip or close buttons. */
+.ark-content:has(.options-sheet) { z-index:40 }
+.options-sheet {
+  width:min(1140px,96vw);
+  height:min(760px,94vh);
+  background:#031725f7;
+}
+.editor .connection-workspace p { color:#92becd }
+.editor .connection-workspace input { min-width:0 }
+@media(max-height:680px) {
+ .editor-content .metric-config .grid > div { display:flex; gap:5px; font-size:11px; min-width:0 }
+ .metric-config .grid > div > span { flex-shrink:0 }
+ .metric-config .grid > div > div { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+ .editor-content .metric-config > div:first-child { margin-bottom:4px }
+ .editor-content .graphs .h-16 { height:26px }
+ .editor .mod-setup .ark-panel { padding:10px; font-size:11px }
+ .editor .mod-setup p { line-height:1.2 }
+}
+
+.editor .map-options > div:first-child > span { display:none }
+.editor .map-options > div:first-child > div > span:first-child { color:#91ecff; font-size:13px }
+.map-workspace .desk-card > .mt-1 span { letter-spacing:0 }
+.editor [data-setting] .text-ark-cyan\/30 { color:#98c6d2 }
+.editor .desk-card [data-setting] > div > div > button[class*="border-ark-cyan"] { color:#8ec3d7 }
+.editor .desk-nav button[aria-current] svg { color:#fff }
+.editor-content .metric-config .grid > div { min-width:0 }
+.editor-content .metric-config .grid > div > div { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+.editor-content[data-area=analytics] > div { display:grid; gap:10px }
+.editor-content[data-area=analytics] > div > * + * { margin:0 }
+.editor-content[data-area=analytics] .ark-panel [class*="text-ark-cyan/"] { color:#8be5ff }
+.editor-content[data-area=analytics] .ark-panel [class*="text-white/"] { color:#c0e1e7 }
+.editor-content[data-area=analytics] .ark-panel .text-white { color:white }
+@media(max-height:680px) {
+ .editor-content[data-area=analytics] > div { gap:6px }
+ .editor .map-options .grid button { min-height:44px }
+}

@@ -1,4 +1,5 @@
-import { useEffect, useState, useCallback, lazy, Suspense, useRef, type ReactNode } from 'react'
+import { startProfiles } from './services/profileStartup'
+import { useEffect, useState, useCallback, useRef, type ReactNode } from 'react'
 import { initializeTauri, invoke, getTauriStatus } from './services/tauri'
 import { logger } from './services/logger'
 import { useConfigStore, type ConfigStore } from './stores/configStore'
@@ -14,7 +15,8 @@ import { useI18n } from './i18n/useI18n'
 
 // Layout & chrome
 import ArkLayout from './components/ArkLayout'
-import PrimaryNav from './components/PrimaryNav'
+import PrimaryNav, { type Area } from './components/PrimaryNav'
+import './styles/editor.css'
 import SubNav from './components/SubNav'
 import ActionBar from './components/ActionBar'
 import ServerSwitcher from './components/ServerSwitcher'
@@ -29,56 +31,23 @@ import VersionBadge from './components/VersionBadge'
 import { computeDiff } from './utils/configDiff'
 import type { DiffEntry } from './utils/configDiff'
 
-// Tab pages (lazy-loaded for code splitting)
-const ArksTab = lazy(() => import('./pages/arks/ArksTab'))
-const PlayerTab = lazy(() => import('./pages/game-rules/PlayerTab'))
-const CreatureTab = lazy(() => import('./pages/game-rules/CreatureTab'))
-const StructureTab = lazy(() => import('./pages/game-rules/StructureTab'))
-const WorldRulesTab = lazy(() => import('./pages/game-rules/WorldRulesTab'))
-const RulesTab = lazy(() => import('./pages/game-rules/RulesTab'))
-const PveTab = lazy(() => import('./pages/advanced/PveTab'))
-const PvpTab = lazy(() => import('./pages/advanced/PvpTab'))
-const WorldAdvancedTab = lazy(() => import('./pages/advanced/WorldAdvancedTab'))
-const WildDinoTab = lazy(() => import('./pages/advanced/WildDinoTab'))
-const TamedDinoTab = lazy(() => import('./pages/advanced/TamedDinoTab'))
-const PlayerStatsTab = lazy(() => import('./pages/advanced/PlayerStatsTab'))
-const XpMultipliersTab = lazy(() => import('./pages/advanced/XpMultipliersTab'))
-const MiscTab = lazy(() => import('./pages/advanced/MiscTab'))
-const ActiveModsTab = lazy(() => import('./pages/mod-settings/ActiveModsTab'))
-const AvailableModsTab = lazy(() => import('./pages/mod-settings/AvailableModsTab'))
-const EngramsTab = lazy(() => import('./pages/engrams/EngramsTab'))
-const AnalyticsTab = lazy(() => import('./pages/analytics/AnalyticsTab'))
+// Local tabs mount immediately. Only the selected page renders.
+import ArksTab from './pages/arks/ArksTab'
+import SettingsPanel from './components/SettingsPanel'
+import ActiveModsTab from './pages/mod-settings/ActiveModsTab'
+import AvailableModsTab from './pages/mod-settings/AvailableModsTab'
+import EngramsTab from './pages/engrams/EngramsTab'
+import AnalyticsTab from './pages/analytics/AnalyticsTab'
 
-import type { ServerConfig, GameRulesSubTab, AdvancedSubTab } from './types'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Tab registries (OCP: add a new sub-tab here without touching the renderer)
-// ─────────────────────────────────────────────────────────────────────────────
-
-const GAME_RULES_TABS: Record<GameRulesSubTab, (c: ServerConfig) => ReactNode> = {
-  player:    (c) => <PlayerTab config={c} />,
-  creature:  (c) => <CreatureTab config={c} />,
-  structure: (c) => <StructureTab config={c} />,
-  world:     (c) => <WorldRulesTab config={c} />,
-  rules:     (c) => <RulesTab config={c} />,
-}
-
-const ADVANCED_TABS: Record<AdvancedSubTab, (c: ServerConfig) => ReactNode> = {
-  pve:            (c) => <PveTab config={c} />,
-  pvp:            (c) => <PvpTab config={c} />,
-  world:          (c) => <WorldAdvancedTab config={c} />,
-  wild_dino:      (c) => <WildDinoTab config={c} />,
-  tamed_dino:     (c) => <TamedDinoTab config={c} />,
-  player:         (c) => <PlayerStatsTab config={c} />,
-  xp_multipliers: (c) => <XpMultipliersTab config={c} />,
-  misc:           (c) => <MiscTab config={c} />,
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// App
-// ─────────────────────────────────────────────────────────────────────────────
+import type { ServerConfig } from './types'
 
 function App() {
+  const [section, setSection] = useState<Area>('arks')
+  const [search, setSearch] = useState('')
+  const finder = useRef<HTMLInputElement>(null)
+  const query = search.trim()
+  const [profileName, setProfileName] = useState('')
+  const [directory, setDirectory] = useState(true)
   const [loading, setLoading] = useState(true)
   const [error,   setErrorRaw] = useState<string | null>(null)
   const [wakeInfo, setWakeInfoRaw] = useState<string | null>(null)
@@ -96,16 +65,15 @@ function App() {
               historyIndex: s.historyIndex, history: s.history,
             }))
           )
-  const { primaryTab, setPrimaryTab, gameRulesSubTab, advancedSubTab, modSettingsSubTab } = useUiStore(
+  const { primaryTab, setPrimaryTab, modSettingsSubTab } = useUiStore(
             useShallow((s: UiStore) => ({
               primaryTab: s.primaryTab, setPrimaryTab: s.setPrimaryTab,
-              gameRulesSubTab: s.gameRulesSubTab, advancedSubTab: s.advancedSubTab,
               modSettingsSubTab: s.modSettingsSubTab,
             }))
           )
-  const { logsEnabled, minimizeToTray, manualSave } = useBackupStore(
+  const { minimizeToTray, manualSave } = useBackupStore(
             useShallow((s: BackupStore) => ({
-              logsEnabled: s.logsEnabled, minimizeToTray: s.minimizeToTray, manualSave: s.manualSave,
+              minimizeToTray: s.minimizeToTray, manualSave: s.manualSave,
             }))
           )
   const { tk } = useI18n()
@@ -165,18 +133,31 @@ function App() {
     isServerStarting, isServerStopping,
     mapStatuses,
     handleStartServer, handleStopServer,
-  } = useServerLifecycle({ config, setSaving, setError, online })
+  } = useServerLifecycle({ config: directory ? null : config, setSaving, setError, online })
 
-  useAutoSave(config, !manualSave)
+  const startupTaken = useRef(false)
+  const [booting, setBooting] = useState(true)
+  const [startupMessage, setStartupMessage] = useState('')
+  useEffect(() => {
+    if (loading || startupTaken.current) return
+    startupTaken.current = true
+    void startProfiles(handleStartServer)
+      .then(setStartupMessage)
+      .catch(error => setStartupMessage('Inicio automático · ' + String(error)))
+      .finally(() => setBooting(false))
+  }, [loading, handleStartServer])
+
+  useAutoSave(config, !manualSave && !directory && !loading && config !== savedConfig)
   useTauriEvents({
-    config,
+    config: directory || config === savedConfig ? null : config,
     minimizeToTray,
+    onError: setError,
     onDemandWaking: (map) => setWakeInfo(`⏳ ${tk('on_demand_waking', '{{name}} is starting… reconnect in ~5 min').replace('{{name}}', map.replace('_WP', ''))}`),
     onDemandReady:  (map) => setWakeInfo(`✅ ${tk('on_demand_ready', '{{name}} is ready — connect now').replace('{{name}}', map.replace('_WP', ''))}`),
   })
 
   // ── Server version badge ──────────────────────────────────────────────────────
-  const version = useServerVersion(config)
+  const version = useServerVersion(directory ? null : config)
 
   // ── Background scroll lock while a modal is open ────────────────────────────
   // Prevent the body / main page from being scrollable underneath an open
@@ -197,32 +178,30 @@ function App() {
   }, [showOptionsModal, showDifficultyModal])
 
   // Escape → toggle Options (unless DifficultyModal is open).
-  // Guard: when the modal is OPEN, the modal's own onClose handles ESC
-  // via `e.stopPropagation()` — without this, a single ESC key triggers
-  // BOTH `toggle_modal here` AND `onClose inside the modal`, which
-  // means showOptionsModal flips twice in the same tick and renders an
-  // empty OptionsModal instance back over the laid-out content (the
-  // classic "blue screen of death" the user reported).
   // Ctrl+Z → undo, Ctrl+Y / Ctrl+Shift+Z → redo
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (directory) return
+      if (!showOptionsModal && !showDifficultyModal && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        finder.current?.focus()
+        finder.current?.select()
+        return
+      }
       if (e.key === 'Escape') {
-        // If a modal is open, let ITS Escape handler take over (calls onClose).
-        // We do nothing at the app level in that case.
-        if (showOptionsModal || showDifficultyModal) {
-          return
-        }
+        if (showDifficultyModal) return
+        if (showOptionsModal) { setShowOptionsModal(false); return }
         setShowOptionsModal((p) => !p)
         return
       }
       const ctrl = e.ctrlKey || e.metaKey
-      if (!ctrl) return
+      if (!ctrl || (e.target instanceof HTMLElement && e.target.matches('input, textarea, [contenteditable]'))) return
       if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return }
       if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [showOptionsModal, showDifficultyModal, undo, redo])
+  }, [directory, showOptionsModal, showDifficultyModal, undo, redo])
 
   // ── Init ───────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -343,32 +322,55 @@ function App() {
   // ── Page renderer (registry pattern — OCP) ────────────────────────────────
   const renderPage = useCallback((): ReactNode => {
     if (!config) return null
-    const page = (() => {
-      switch (primaryTab) {
-        case 'arks':         return <ArksTab config={config} />
-        case 'engrams':      return <EngramsTab />
-        case 'analytics':    return <AnalyticsTab config={config} />
-        case 'mod_settings': return modSettingsSubTab === 'active_mods' ? <ActiveModsTab /> : <AvailableModsTab />
-        case 'game_rules':   return GAME_RULES_TABS[gameRulesSubTab]?.(config) ?? null
-        case 'advanced':     return ADVANCED_TABS[advancedSubTab]?.(config) ?? null
-        default:             return null
-      }
-    })()
-    return <Suspense fallback={<div className="text-ark-cyan text-center py-8">Loading…</div>}>{page}</Suspense>
-  }, [config, primaryTab, gameRulesSubTab, advancedSubTab, modSettingsSubTab])
+    if (query) return <SettingsPanel config={config} query={query} />
+    switch (primaryTab) {
+      case 'arks':         return <ArksTab config={config} section={section} />
+      case 'engrams':      return <EngramsTab />
+      case 'analytics':    return <AnalyticsTab config={config} maps={mapStatuses} paused={showOptionsModal || showDifficultyModal} />
+      case 'mod_settings': return modSettingsSubTab === 'active_mods' ? <ActiveModsTab /> : <AvailableModsTab />
+      case 'game_rules':
+      case 'advanced':     return <SettingsPanel config={config} query="" />
+      default:             return null
+    }
+  }, [config, primaryTab, section, query, modSettingsSubTab, mapStatuses, showOptionsModal, showDifficultyModal])
 
   // ── Render ────────────────────────────────────────────────────────────────
   if (loading) {
     return (
       <ArkLayout>
         <div className="flex items-center justify-center min-h-screen">
-          <div className="text-ark-cyan text-2xl">Loading configuration...</div>
+          <div className="text-ark-cyan text-2xl">Cargando configuración…</div>
         </div>
       </ArkLayout>
     )
   }
 
-  if (error && !config) {
+  if (directory) {
+    return (
+      <ArkLayout directory>
+        <ErrorBoundary>
+          <ServerSwitcher startupMessage={startupMessage} starting={booting || isServerStarting || isServerStopping}
+            onStart={async next => {
+              setConfig(next)
+              setSavedConfig(next)
+              return handleStartServer(undefined, next)
+            }}
+            onOpen={(next, name) => {
+            setProfileName(name)
+            setSection('arks')
+            setSearch('')
+            setConfig(next)
+            setSavedConfig(next)
+            setPrimaryTab('arks')
+            setError(null)
+            setDirectory(false)
+          }} />
+        </ErrorBoundary>
+      </ArkLayout>
+    )
+  }
+
+  if (!config) {
     return (
       <ArkLayout>
         <div className="flex items-center justify-center min-h-screen">
@@ -379,9 +381,27 @@ function App() {
   }
 
   return (
-    <ArkLayout>
+    <ArkLayout pauseScene={showOptionsModal || showDifficultyModal}>
       <ErrorBoundary>
-        <div className="flex items-center justify-end px-6 pt-3 gap-3">
+        <div className="editor">
+        <header className="editor-toolbar">
+          <button className="directory-back" disabled={isSaving || isServerStarting || isServerStopping}
+            onClick={async () => {
+              if (savedConfig && JSON.stringify(savedConfig) !== JSON.stringify(config)) {
+                if (manualSave) {
+                  if (!window.confirm('¿Volver a la lista y descartar los cambios sin guardar?')) return
+                  setConfig(savedConfig)
+                } else {
+                  try { await doSave() } catch { return }
+                }
+              }
+              setDirectory(true)
+            }}>‹ Servidores</button>
+          <strong title={profileName}>{profileName}</strong>
+          <input type="search" ref={finder} placeholder="Buscar ajustes   Ctrl + K" aria-label="Buscar ajustes"
+            value={search} onChange={e => setSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setSearch('') } }} />
+          <button onClick={() => setShowOptionsModal(true)}>Opciones</button>
           <VersionBadge
             info={version.info}
             loading={version.loading}
@@ -389,11 +409,25 @@ function App() {
             onRefresh={() => { void version.refresh() }}
             onUpdate={() => version.runUpdate()}
           />
+        </header>
+        <div className="editor-body">
+          <aside>
+            <PrimaryNav area={query ? null : primaryTab === 'arks' ? section : primaryTab} change={area => {
+              setSearch('')
+              setSection(area)
+              setPrimaryTab(area === 'maps' || area === 'network' ? 'arks' : area)
+            }} />
+            <div className="desk-status">
+              <span>{mapStatuses.filter(m => m.running).length} / {config.cluster_maps.length || 1} mapas en línea</span>
+              <span>{config.mods.active_mods.length} mods activos</span>
+            </div>
+          </aside>
+          <main className="editor-content" data-area={query ? 'search' : primaryTab}>
+            {!query && <SubNav primaryTab={primaryTab} />}
+            {renderPage()}
+          </main>
         </div>
-        <PrimaryNav activeTab={primaryTab} onTabChange={setPrimaryTab} />
-        <SubNav primaryTab={primaryTab} />
-
-        <main className="pb-24">{renderPage()}</main>
+        </div>
 
       {error && (
         <div className="fixed top-20 right-8 bg-ark-accent/20 border border-ark-accent text-ark-accent p-4 rounded z-50 max-w-sm">
@@ -428,10 +462,6 @@ function App() {
         </div>
       )}
 
-      <div className="px-3 pt-2">
-        <ServerSwitcher onSwitched={loadConfig} />
-      </div>
-
       <ActionBar
         onSave={handleSave}
         onStartServer={handleStartServer}
@@ -446,8 +476,8 @@ function App() {
         isServerRunning={serverRunning || stubsRunning}
         isServerStarting={isServerStarting}
         isServerStopping={isServerStopping}
-        online={online}
-        variant={primaryTab === 'mod_settings' ? 'mod_settings' : 'default'}
+        online={online || config.network.allow_start_without_internet}
+        variant="default"
       />
 
       {diffEntries.length > 0 && (
@@ -488,7 +518,7 @@ function App() {
         />
       )}
 
-      <LogsViewer />
+      {!showOptionsModal && <LogsViewer />}
       </ErrorBoundary>
     </ArkLayout>
   )

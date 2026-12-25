@@ -1,4 +1,4 @@
-# ARK ASA Config Manager - Quick Start Guide (5 minutes)
+# ARK ASA Server Manager - Quick Start Guide (5 minutes)
 
 > ⚡ **TL;DR:** Run `pnpm install && pnpm run tauri:dev` - Done!
 

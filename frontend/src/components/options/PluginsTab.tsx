@@ -1,3 +1,5 @@
+import OptionPages from './OptionPages'
+import { usePage } from '../Pager'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { ServerConfig } from '../../types'
 import { useConfigStore, type ConfigStore } from '../../stores/configStore'
@@ -136,6 +138,7 @@ export default function PluginsTab({ config }: PluginsTabProps) {
     return cards.filter((c) => !isCardInstalled(c, config))
   }, [cards, config, filter])
 
+  const page = usePage(visibleCards.length, 3, filter)
   const installedCount = useMemo(
     () => cards.filter((c) => isCardInstalled(c, config)).length,
     [cards, config],
@@ -153,14 +156,14 @@ export default function PluginsTab({ config }: PluginsTabProps) {
   })
 
   return (
-    <>
+    <OptionPages>
       <Section title={tk('section_plugin_hub', 'Plugin Hub')}>
         <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
           {tk('plugin_marketplace_intro',
             'Browse chat backends, connection providers, and AI model adapters. Install the ones you want in your setup; configure them at runtime.')}
         </p>
 
-        {/* Filter chips */}
+        {page.pager}
         <div className="flex gap-1.5 flex-wrap items-center mt-3">
           <button
             onClick={() => setFilter('all')}
@@ -203,7 +206,7 @@ export default function PluginsTab({ config }: PluginsTabProps) {
             gap: '12px',
           }}
         >
-          {visibleCards.map((card) => (
+          {visibleCards.slice(page.start, page.end).map((card) => (
             <Card
               key={`${card.kind}-${card.data.id}`}
               card={card}
@@ -223,7 +226,7 @@ export default function PluginsTab({ config }: PluginsTabProps) {
           </p>
         )}
       </Section>
-    </>
+    </OptionPages>
   )
 }
 
@@ -426,7 +429,7 @@ function ConnBody({ card, installed, busy, onInstall, onUninstall, tk }: {
             style={{
               color: 'rgba(74,222,128,0.9)', background: 'rgba(74,222,128,0.08)',
               border: '1px solid rgba(74,222,128,0.3)',
-            }}>FREE TIER</span>
+            }}>{tk('plugin_free','Free tier')}</span>
         )}
         {c.requiresCredentials && (
           <span className="text-[9px] tracking-widest px-2 py-0.5 rounded"
@@ -469,6 +472,7 @@ function ConnBody({ card, installed, busy, onInstall, onUninstall, tk }: {
 function ModelBody({ card }: {
   card: { kind: 'model'; data: ModelPluginView }
 }) {
+  const { tk } = useI18n()
   const { data: m } = card
   return (
     <>
@@ -488,7 +492,7 @@ function ModelBody({ card }: {
             style={{
               color: 'rgba(0,200,255,0.9)', background: 'rgba(0,200,255,0.08)',
               border: '1px solid rgba(0,200,255,0.3)',
-            }}>API KEY</span>
+            }}>{tk('plugin_api','API key')}</span>
         ) : null}
         {m.defaultModel && (
           <span className="text-[10px] text-ark-cyan/45 font-mono">

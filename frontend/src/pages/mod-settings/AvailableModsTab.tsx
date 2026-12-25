@@ -1,6 +1,7 @@
+import { usePage, useViewportHeight } from '../../components/Pager'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useConfigStore, type ConfigStore } from '../../stores/configStore'
-import { useModsStore, type ModInfo, type ModsStore } from '../../stores/modsStore'
+import { useModsStore, remember, projectUrl, type CurseForgeMod } from '../../stores/modsStore'
 import { invoke } from '../../services/tauri'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -8,21 +9,9 @@ import { useShallow } from 'zustand/react/shallow'
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 
-interface CurseForgeMod {
-  id: string
-  name: string
-  summary: string
-  download_count: number
-  categories: string[]
-  logo_url: string | null
-  slug: string
-  client_only: boolean
-}
-
 interface FetchResult {
   mods: CurseForgeMod[]
   total_count: number
-  from_cache: boolean
 }
 
 function formatDownloads(n: number): string {
@@ -39,11 +28,7 @@ const PAGE_SIZE = 50
 
 export default function AvailableModsTab() {
   const { config, setConfig } = useConfigStore(useShallow((s: ConfigStore) => ({ config: s.config, setConfig: s.setConfig })))
-  const { modCache, setModInfo, apiKey: storedKey, setApiKey: storeApiKey } = useModsStore(
-    useShallow((s: ModsStore) => ({ modCache: s.modCache, setModInfo: s.setModInfo, apiKey: s.apiKey, setApiKey: s.setApiKey }))
-  )
-
-  // API key — initialise from persisted store so it survives tab switches
+  const modCache = useModsStore(s => s.modCache)
   const [apiKey, setApiKeyState] = useState<string | null>(null)
   const [apiKeyInput, setApiKeyInput] = useState('')
   const [savingKey, setSavingKey] = useState(false)
@@ -54,7 +39,6 @@ export default function AvailableModsTab() {
   const [totalCount, setTotalCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [fetchError, setFetchError] = useState('')
-  const [fromCache, setFromCache] = useState(false)
   const [currentPage, setCurrentPage] = useState(0)
 
   // Custom ID add
@@ -65,117 +49,60 @@ export default function AvailableModsTab() {
   // Search
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const generation = useRef(0)
 
   const activeMods = config?.mods?.active_mods ?? []
 
-  // Cache helper
-  const cacheModInfo = useCallback((mod: CurseForgeMod) => {
-    const info: ModInfo = {
-      name: mod.name,
-      summary: mod.summary,
-      logoUrl: mod.logo_url,
-      slug: mod.slug,
-      downloadCount: mod.download_count,
-      categories: mod.categories,
-      clientOnly: mod.client_only ?? false,
-    }
-    setModInfo(mod.id, info)
-  }, [setModInfo])
-
-  // ── API key: read from store first (instant), then verify with Tauri ──────
   useEffect(() => {
-    if (storedKey) {
-      // Have it in localStorage — sync to backend disk file so fetch works
-      setApiKeyState(storedKey)
-      invoke('set_curseforge_api_key', { apiKey: storedKey }).catch(() => {})
-    } else {
-      // First time or cleared: ask the backend
-      invoke('get_curseforge_api_key')
-        .then((key: unknown) => {
-          const k = (key as string) ?? ''
-          setApiKeyState(k)
-          if (k) storeApiKey(k)
-        })
-        .catch(() => setApiKeyState(''))
-    }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    let cancelled = false
+    invoke<string>('get_curseforge_api_key').then(key => {
+      if (cancelled) return
+      if (key) localStorage.removeItem('ark-mods-name-cache')
+      setApiKeyState(key || '')
+    }).catch(() => { if (!cancelled) setApiKeyState('') })
+    return () => { cancelled = true }
+  }, [])
 
-  // ── Fetch mods ─────────────────────────────────────────────────────────────
-  const fetchMods = useCallback(async (page: number, forceRefresh = false, searchQuery = '') => {
-    if (!apiKey) return
-    if (forceRefresh) {
-      await invoke('clear_mods_cache').catch(() => {})
-    }
+  const fetchMods = useCallback(async (page: number, query: string) => {
+    const token = ++generation.current
     setLoading(true)
     setFetchError('')
-    try {
-      const result = await invoke('fetch_curseforge_mods', {
-        pageSize: PAGE_SIZE,
-        index: page * PAGE_SIZE,
-        searchFilter: searchQuery || null,
-      }) as FetchResult
-
-      const incoming = result.mods
-      incoming.forEach(cacheModInfo)
-
-      if (page === 0) {
-        setMods(incoming)
-        setSelectedCategory('All')
-      } else {
-        setMods(prev => [...prev, ...incoming])
-      }
-      setTotalCount(result.total_count)
-      setFromCache(result.from_cache)
-      setCurrentPage(page)
-    } catch (err: any) {
-      const msg = String(err)
-      if (msg === 'INVALID_API_KEY') {
-        setKeyError('Clave de API inválida — verifica tu key en console.curseforge.com')
-        setApiKeyState('')
-        storeApiKey('')
-      } else if (msg === 'NO_API_KEY' && apiKey) {
-        // Backend lost the key (file deleted or first run after localStorage-only save)
-        // Re-sync and retry once
-        try {
-          await invoke('set_curseforge_api_key', { apiKey })
-          const result = await invoke('fetch_curseforge_mods', {
-            pageSize: PAGE_SIZE,
-            index: page * PAGE_SIZE,
-            searchFilter: searchQuery || null,
-          }) as FetchResult
-          const incoming = result.mods
-          incoming.forEach(cacheModInfo)
-          if (page === 0) { setMods(incoming); setSelectedCategory('All') }
-          else setMods(prev => [...prev, ...incoming])
-          setTotalCount(result.total_count)
-          setFromCache(result.from_cache)
-          setCurrentPage(page)
-        } catch {
-          setFetchError('No se pudo cargar mods — verifica tu API key')
-        }
-      } else if (msg !== 'NO_API_KEY') {
-        setFetchError(`Error al cargar mods: ${msg}`)
-      }
-    } finally {
-      setLoading(false)
+    if (!page) {
+      setMods([])
+      setTotalCount(0)
+      setSelectedCategory('All')
     }
-  }, [apiKey, cacheModInfo, storeApiKey])
+    try {
+      const term = query.trim()
+      const slug = term.match(/^https:\/\/(?:www\.)?curseforge\.com\/ark-survival-ascended\/mods\/([a-z0-9_-]+)(?:[/?#]|$)/i)?.[1]
+      if (term.includes('://') && !slug) throw Error('Usa un enlace de un mod de ARK Survival Ascended en CurseForge.')
+      const result = await invoke<FetchResult>('fetch_curseforge_mods', {
+        pageSize: PAGE_SIZE, index: page * PAGE_SIZE, searchFilter: slug ? null : term || null, slug: slug || null,
+      })
+      if (token !== generation.current) return
+      remember(result.mods)
+      setMods(prev => [...new Map([...(page ? prev : []), ...result.mods].map(mod => [mod.id, mod])).values()])
+      setTotalCount(Math.min(10000, result.total_count))
+      setCurrentPage(page)
+    } catch (err) {
+      if (token !== generation.current) return
+      if (String(err) === 'INVALID_API_KEY') {
+        setKeyError('CurseForge rechazó la clave. Compruébala en console.curseforge.com.')
+        setApiKeyState('')
+      } else setFetchError('Error al consultar CurseForge · ' + String(err))
+    } finally {
+      if (token === generation.current) setLoading(false)
+    }
+  }, [])
 
-  // Initial load when key is ready
   useEffect(() => {
-    if (apiKey) fetchMods(0)
-  }, [apiKey]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Debounced server-side search
-  useEffect(() => {
-    if (apiKey === null || apiKey === '') return
-    clearTimeout(searchTimerRef.current)
-    searchTimerRef.current = setTimeout(() => {
-      fetchMods(0, false, search)
-    }, 600)
-    return () => clearTimeout(searchTimerRef.current)
-  }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!apiKey) return
+    setMods([])
+    setTotalCount(0)
+    setLoading(true)
+    const timer = setTimeout(() => void fetchMods(0, search), search ? 350 : 0)
+    return () => { clearTimeout(timer); generation.current++ }
+  }, [search, apiKey, fetchMods])
 
   // ── Save API key ───────────────────────────────────────────────────────────
   const handleSaveKey = async () => {
@@ -185,7 +112,7 @@ export default function AvailableModsTab() {
     setKeyError('')
     try {
       await invoke('set_curseforge_api_key', { apiKey: k })
-      storeApiKey(k)           // persist to localStorage
+      localStorage.removeItem('ark-mods-name-cache')
       setApiKeyState(k)
       setApiKeyInput('')
     } catch (err) {
@@ -210,7 +137,7 @@ export default function AvailableModsTab() {
     if (dupId) {
       if (!confirm(`Ya tienes "${mod.name}" activo (ID: ${dupId}).\n¿Agregar de todos modos con el ID ${mod.id}?`)) return
     }
-    cacheModInfo(mod)
+    remember([mod])
     setConfig({ ...config, mods: { ...config.mods, active_mods: [...activeMods, mod.id] } })
   }
 
@@ -222,25 +149,28 @@ export default function AvailableModsTab() {
   // ── Add by custom ID ───────────────────────────────────────────────────────
   const addCustom = async () => {
     const id = customId.trim()
-    if (!id) return
-    if (!/^\d+$/.test(id)) { setCustomError('Debe ser un ID numérico de CurseForge'); return }
+    if (!id || resolvingId) return
+    if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) { setCustomError('Debe ser un ID numérico de CurseForge'); return }
     if (activeMods.includes(id)) { setCustomError('Ya está activo'); return }
     setCustomError('')
     setResolvingId(true)
     try {
       const mod = await invoke('get_curseforge_mod_by_id', { modId: id }) as CurseForgeMod | null
-      if (mod) {
-        // addToActive already handles the name-duplicate check + caching
-        addToActive(mod)
-      } else {
-        if (!config) return
-        setConfig({ ...config, mods: { ...config.mods, active_mods: [...activeMods, id] } })
+      if (useConfigStore.getState().config !== config) {
+        setCustomError('La configuración cambió. Inténtalo otra vez.')
+        return
       }
+      if (apiKey && (!mod?.live || mod.id !== id)) {
+        setCustomError('ID no disponible para ARK Survival Ascended.')
+        return
+      }
+      if (mod?.live && mod.id === id) addToActive(mod)
+      else if (config && confirm('Sin verificación en línea. ¿Agregar el ID ' + id + ' manualmente?')) {
+        setConfig({ ...config, mods: { ...config.mods, active_mods: [...activeMods, id] } })
+      } else return
       setCustomId('')
     } catch {
-      if (!config) return
-      setConfig({ ...config, mods: { ...config.mods, active_mods: [...activeMods, id] } })
-      setCustomId('')
+      setCustomError('No se pudo verificar el ID en CurseForge. Vuelve a intentarlo.')
     } finally {
       setResolvingId(false)
     }
@@ -254,7 +184,8 @@ export default function AvailableModsTab() {
     selectedCategory === 'All' || m.categories.includes(selectedCategory)
   )
 
-  const hasMore = mods.length < totalCount && !search
+  const page = usePage(filtered.length, Math.max(1, Math.floor((useViewportHeight() - 534) / 64)), search + selectedCategory)
+  const hasMore = (currentPage + 1) * PAGE_SIZE < totalCount
 
   // ─────────────────────────────────────────────────────────────────────────
   // Loading state (first time, before we know the key)
@@ -272,7 +203,7 @@ export default function AvailableModsTab() {
   // ─────────────────────────────────────────────────────────────────────────
   if (apiKey === '') {
     return (
-      <div className="px-8 py-10 max-w-xl">
+      <div className="mod-setup">
         <div className="ark-panel rounded-lg p-6 space-y-4">
           <h2 className="text-ark-cyan text-sm font-bold tracking-widest uppercase">API Key de CurseForge requerida</h2>
           <p className="text-ark-cyan/60 text-xs leading-relaxed">
@@ -302,12 +233,12 @@ export default function AvailableModsTab() {
             </button>
           </div>
           <p className="text-ark-cyan/35 text-[10px]">
-            La key se guarda localmente en %APPDATA%\ARK ASA Config Manager\ y solo se usa para llamar a la API de CurseForge.
+            La clave se guarda en el almacén de credenciales del sistema.
           </p>
         </div>
 
         <div className="ark-panel rounded-lg p-4 mt-4">
-          <h3 className="text-ark-cyan/80 text-xs font-bold tracking-widest uppercase mb-2">O agrega un mod por ID de CurseForge</h3>
+          <h3 className="text-ark-cyan/80 text-xs font-bold tracking-widest uppercase mb-2">Agregar por ID sin clave · <button onClick={() => invoke('open_external_url', { url: 'https://www.curseforge.com/ark-survival-ascended/mods' })}>Buscar en CurseForge ↗</button></h3>
           <div className="flex gap-2 items-center">
             <input
               type="text"
@@ -318,7 +249,7 @@ export default function AvailableModsTab() {
               className="w-44 bg-transparent border border-ark-cyan/30 text-ark-cyan/90 text-sm px-3 py-1.5 rounded focus:outline-none focus:border-ark-cyan/70 placeholder-ark-cyan/30"
             />
             <button onClick={addCustom} disabled={resolvingId} className="ark-action-btn text-xs px-4 py-1.5 disabled:opacity-40">
-              {resolvingId ? '...' : '+ ADD'}
+              {resolvingId ? '...' : '+ Agregar'}
             </button>
             {customError && <span className="text-red-400/80 text-xs">{customError}</span>}
           </div>
@@ -346,7 +277,7 @@ export default function AvailableModsTab() {
               className="w-44 bg-transparent border border-ark-cyan/30 text-ark-cyan/90 text-sm px-3 py-1.5 rounded focus:outline-none focus:border-ark-cyan/70 placeholder-ark-cyan/30"
             />
             <button onClick={addCustom} disabled={resolvingId} className="ark-action-btn text-xs px-4 py-1.5 disabled:opacity-40">
-              {resolvingId ? 'BUSCANDO...' : '+ ADD'}
+              {resolvingId ? 'BUSCANDO...' : '+ Agregar'}
             </button>
             {customError && <span className="text-red-400/80 text-xs">{customError}</span>}
           </div>
@@ -354,15 +285,15 @@ export default function AvailableModsTab() {
 
         <div className="ml-auto flex gap-2 items-center">
           <button
-            onClick={() => { setSearch(''); fetchMods(0, true) }}
+            onClick={() => { void fetchMods(0, search) }}
             disabled={loading}
             className="ark-action-btn text-xs px-3 py-1.5 disabled:opacity-40"
-            title="Forzar recarga desde CurseForge (limpia caché)"
+            title="Volver a consultar CurseForge"
           >
-            ↻ REFRESH
+            ↻ Actualizar
           </button>
           <button
-            onClick={() => { storeApiKey(''); setApiKeyState(''); setMods([]); setApiKeyInput('') }}
+            onClick={() => { setApiKeyState(''); setMods([]); setApiKeyInput('') }}
             className="ark-action-btn text-xs px-3 py-1.5"
             style={{ color: 'rgba(239,68,68,0.65)', outlineColor: 'rgba(239,68,68,0.3)' }}
             title="Cambiar API key"
@@ -370,7 +301,7 @@ export default function AvailableModsTab() {
             ⚙ API KEY
           </button>
           <button
-            onClick={() => invoke('open_external_url', { url: 'https://www.curseforge.com/ark-survival-ascended/mods?sortField=2&sortOrder=desc' })}
+            onClick={() => invoke('open_external_url', { url: 'https://www.curseforge.com/ark-survival-ascended/mods?sortBy=latestUpdate' })}
             className="ark-action-btn text-xs px-4 py-1.5"
           >
             VER EN CURSEFORGE ↗
@@ -384,7 +315,7 @@ export default function AvailableModsTab() {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Buscar mods por nombre, descripción o ID... (busca en CurseForge)"
+          placeholder="Buscar por nombre, ID o enlace de CurseForge…"
           className="w-full bg-transparent border border-ark-cyan/25 text-ark-cyan/80 text-sm px-3 py-2 rounded focus:outline-none focus:border-ark-cyan/60 placeholder-ark-cyan/25"
         />
         {categories.length > 1 && (
@@ -420,8 +351,9 @@ export default function AvailableModsTab() {
               ? 'Cargando mods desde CurseForge...'
               : `${filtered.length} mods${search ? ` para "${search}"` : ' de ARK Survival Ascended'}`}
           </span>
+          {page.pager}
           <span className="text-ark-cyan/30 text-xs flex items-center gap-2">
-            {fromCache && <span className="text-ark-cyan/25 italic text-[10px]">caché</span>}
+            <span>CurseForge · Más recientes</span>
             {totalCount > 0 && !search && <span>{totalCount.toLocaleString()} total en CurseForge</span>}
             <span>·</span>
             <span>{activeMods.length} activos</span>
@@ -441,7 +373,7 @@ export default function AvailableModsTab() {
                 {mods.length === 0 ? 'No se cargaron mods.' : 'Ningún mod coincide con tu búsqueda.'}
               </div>
             ) : (
-              filtered.map(mod => {
+              filtered.slice(page.start, page.end).map(mod => {
                 const isActive = activeMods.includes(mod.id)
                 return (
                   <div
@@ -469,7 +401,7 @@ export default function AvailableModsTab() {
                       </div>
                       <p className="text-ark-cyan/50 text-xs line-clamp-1">{mod.summary}</p>
                       <div className="flex gap-3 mt-0.5">
-                        <span className="text-ark-cyan/25 text-[10px] font-mono">ID: {mod.id}</span>
+                        <span className="text-ark-cyan/25 text-[10px] font-mono">ID: {mod.id} {mod.date_modified?.slice(0, 10)}</span>
                         {mod.download_count > 0 && (
                           <span className="text-ark-cyan/25 text-[10px]">↓ {formatDownloads(mod.download_count)}</span>
                         )}
@@ -478,7 +410,7 @@ export default function AvailableModsTab() {
 
                     <div className="flex gap-1.5 flex-shrink-0 items-center">
                       <button
-                        onClick={() => invoke('open_external_url', { url: `https://www.curseforge.com/ark-survival-ascended/mods/${mod.slug || mod.id}` })}
+                        onClick={() => invoke('open_external_url', { url: projectUrl(mod.id, mod.slug) })}
                         className="text-ark-cyan/30 hover:text-ark-cyan/70 text-xs transition px-1.5 py-1"
                         title="Ver en CurseForge"
                       >↗</button>
@@ -489,7 +421,7 @@ export default function AvailableModsTab() {
                           style={{ color: 'rgba(239,68,68,0.75)', outlineColor: 'rgba(239,68,68,0.4)' }}
                         >QUITAR</button>
                       ) : (
-                        <button onClick={() => addToActive(mod)} className="ark-action-btn text-[10px] px-3 py-1">+ ADD</button>
+                        <button onClick={() => addToActive(mod)} className="ark-action-btn text-[10px] px-3 py-1">+ Agregar</button>
                       )}
                     </div>
                   </div>
@@ -497,10 +429,10 @@ export default function AvailableModsTab() {
               })
             )}
 
-            {hasMore && (
+            {hasMore && page.end >= filtered.length && (
               <div className="p-4 text-center">
                 <button
-                  onClick={() => fetchMods(currentPage + 1)}
+                  onClick={() => fetchMods(currentPage + 1, search)}
                   disabled={loading}
                   className="ark-action-btn text-xs px-6 py-2 disabled:opacity-40"
                 >

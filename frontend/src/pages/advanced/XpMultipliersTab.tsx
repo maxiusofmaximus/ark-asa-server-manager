@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import SettingRow from '../../components/SettingRow'
-import SettingsPanel from '../../components/SettingsPanel'
 import { useConfigUpdate } from '../../hooks/useConfigUpdate'
 import type { ServerConfig } from '../../types'
 
@@ -8,7 +7,7 @@ interface XpMultipliersTabProps {
   config: ServerConfig
 }
 
-export default function XpMultipliersTab({ config }: XpMultipliersTabProps) {
+export default function useXpMultipliersTab({ config }: XpMultipliersTabProps) {
   const updateXp = useConfigUpdate('xp_multipliers')
 
   const settings = useMemo(
@@ -28,21 +27,17 @@ export default function XpMultipliersTab({ config }: XpMultipliersTabProps) {
     []
   )
 
-  return (
-    <SettingsPanel title="XP MULTIPLIERS">
-      {settings.map((setting, i) => (
-        <SettingRow
-          key={i}
-          label={setting.label}
-          value={config.xp_multipliers[setting.key as keyof typeof config.xp_multipliers]}
-          type="number"
-          onChange={(v: number) =>
-            updateXp(setting.key as keyof typeof config.xp_multipliers, v)
-          }
-          step={0.1}
-          testId={`xp-${setting.key}`}
-        />
-      ))}
-    </SettingsPanel>
-  )
+  return settings.map((setting, i) => (
+    <SettingRow
+      key={i}
+      label={setting.label}
+      value={config.xp_multipliers[setting.key as keyof typeof config.xp_multipliers]}
+      type="number"
+      onChange={(v: number) =>
+        updateXp(setting.key as keyof typeof config.xp_multipliers, v)
+      }
+      step={0.1}
+      testId={`xp-${setting.key}`}
+    />
+  ))
 }

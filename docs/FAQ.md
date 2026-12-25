@@ -1,4 +1,4 @@
-# ❓ Preguntas Frecuentes - ARK ASA Configuration Manager
+# ❓ Preguntas Frecuentes - ARK ASA Server Manager
 
 ---
 
@@ -424,7 +424,7 @@ Herramientas:
 ### ¿Dónde reporto bugs?
 
 GitHub Issues:
-- https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/issues
+- https://github.com/maxiusofmaximus/ark-asa-server-manager/issues
 
 Incluye:
 - Descripción del problema
@@ -497,5 +497,5 @@ Sí, es open-source:
 ---
 
 ¿Tu pregunta no está aquí? Abre un issue en GitHub:
-https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/issues
+https://github.com/maxiusofmaximus/ark-asa-server-manager/issues
 

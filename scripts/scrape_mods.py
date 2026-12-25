@@ -2,7 +2,7 @@
 """
 ARK SA CurseForge Mod Scraper
 ──────────────────────────────
-Paginates through all ARK: Survival Ascended mods (gameId=1172434) via the
+Collects the latest accessible ARK: Survival Ascended mods (gameId=83374) via the
 CurseForge v1 API and writes the results to src-tauri/src/mods_db.json so
 the Rust binary can embed them at compile time via include_str!().
 
@@ -12,11 +12,7 @@ Usage:
 Requirements:
     pip install requests
 
-API key is read from:
-    %APPDATA%\ARK ASA Config Manager\curseforge_api_key.txt
-
-or from the environment variable:
-    CURSEFORGE_API_KEY=<your_key>
+Supply CURSEFORGE_API_KEY in the environment. The desktop credential stays private.
 """
 
 import json
@@ -33,7 +29,7 @@ except ImportError:
 
 # ─── Config ──────────────────────────────────────────────────────────────────
 
-ARK_ASA_GAME_ID = 1172434
+ARK_ASA_GAME_ID = 83374
 BASE_URL = "https://api.curseforge.com/v1/mods/search"
 PAGE_SIZE = 50           # max allowed by the API
 DELAY_BETWEEN_PAGES = 0.4   # seconds — be polite to the API
@@ -47,22 +43,7 @@ def load_api_key() -> str:
     if key:
         return key
 
-    # 2. %APPDATA% config file
-    appdata = os.environ.get("APPDATA", "")
-    if appdata:
-        key_file = Path(appdata) / "ARK ASA Config Manager" / "curseforge_api_key.txt"
-        if key_file.exists():
-            key = key_file.read_text(encoding="utf-8").strip()
-            if key:
-                return key
-
-    print(
-        "ERROR: No CurseForge API key found.\n"
-        "  Option A — set env var:  set CURSEFORGE_API_KEY=<your_key>\n"
-        "  Option B — paste your key into the app and click SAVE API KEY,\n"
-        "             then re-run this script."
-    )
-    sys.exit(1)
+    sys.exit("Set CURSEFORGE_API_KEY before running the catalog update.")
 
 
 # ─── Fetch helpers ────────────────────────────────────────────────────────────
@@ -70,7 +51,7 @@ def load_api_key() -> str:
 def fetch_page(session: requests.Session, api_key: str, index: int) -> dict:
     params = {
         "gameId": ARK_ASA_GAME_ID,
-        "sortField": 2,       # 2 = Popular
+        "sortField": 3,       # LastUpdated
         "sortOrder": "desc",
         "pageSize": PAGE_SIZE,
         "index": index,
@@ -106,7 +87,9 @@ def fetch_page(session: requests.Session, api_key: str, index: int) -> dict:
 def cf_mod_to_record(m: dict) -> dict:
     """Convert a raw CurseForge mod object to the schema used by the Rust binary."""
     return {
-        "id": str(m.get("id", "")),
+        "game_id": ARK_ASA_GAME_ID,
+        "date_modified": m.get("dateModified"),
+        "id": str(m["id"]),
         "name": m.get("name", ""),
         "summary": m.get("summary") or "",
         "download_count": m.get("downloadCount") or 0,
@@ -137,14 +120,20 @@ def main():
             total = data.get("pagination", {}).get("totalCount", 0)
             print(f"total={total}")
 
-        records = [cf_mod_to_record(m) for m in page_mods]
+        if not total or not page_mods or any(
+            m.get("gameId") != ARK_ASA_GAME_ID or not isinstance(m.get("id"), int)
+            or m["id"] <= 0 or not m.get("name") for m in page_mods
+        ):
+            sys.exit("Invalid or incomplete response. Existing catalog preserved.")
+        records = [cf_mod_to_record(m) for m in page_mods if m.get("isAvailable") is not False]
         all_mods.extend(records)
         print(f"fetched {len(records)} mods  (cumulative: {len(all_mods)})")
 
-        if not page_mods or len(all_mods) >= total:
+        index += len(page_mods)
+        if index >= min(total, 10000):
             break
 
-        index += PAGE_SIZE
+
         time.sleep(DELAY_BETWEEN_PAGES)
 
     # Deduplicate by ID (shouldn't happen, but just in case)
@@ -157,11 +146,17 @@ def main():
 
     print(f"\nTotal unique mods scraped: {len(unique_mods)}")
 
-    # Write output
+    if not unique_mods:
+        sys.exit("No available projects. Existing catalog preserved.")
+    if total > 10000:
+        print("Partial snapshot limited to the API's first 10,000 results.")
+    # Publish only after every page was retrieved.
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+    temporary = OUTPUT_PATH.with_suffix(".json.tmp")
+    with temporary.open("w", encoding="utf-8") as f:
         json.dump(unique_mods, f, ensure_ascii=False, indent=2)
 
+    temporary.replace(OUTPUT_PATH)
     print(f"Saved → {OUTPUT_PATH}")
     print("Done! Rebuild the Tauri app to embed the updated DB.")
 

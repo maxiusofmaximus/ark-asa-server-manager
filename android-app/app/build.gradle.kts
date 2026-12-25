@@ -1,4 +1,4 @@
-// Android-first companion app for the ARK ASA Configuration Manager.
+// Android-first companion app for the ARK ASA Server Manager.
 //
 // The pure domain logic lives in Rust (`ark-core`), exposed through
 // `ark-mobile-facade` and consumed here through UniFFI-generated Kotlin. This
@@ -23,7 +23,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "2.1.0"
+        versionName = "2.2.0"
     }
 
     buildTypes {

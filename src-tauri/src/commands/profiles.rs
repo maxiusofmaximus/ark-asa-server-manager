@@ -35,8 +35,29 @@ pub fn set_active_server_profile(app: tauri::AppHandle, id: String) -> Result<()
 }
 
 #[tauri::command]
-pub fn create_server_profile(app: tauri::AppHandle, name: String) -> Result<ServerProfile, String> {
-    store(&app)?.create(&name)
+pub async fn create_server_profile(
+    app: tauri::AppHandle,
+    name: String,
+    maps: Option<Vec<String>>,
+    pve: Option<bool>,
+) -> Result<ServerProfile, String> {
+    let store = store(&app)?;
+    let mut config = crate::config::ServerConfig::default();
+    config.identification.session_name = name.trim().to_owned();
+    if let Some(maps) = maps.filter(|m| !m.is_empty()) {
+        config.cluster_maps = maps;
+    }
+    if let Some(pve) = pve {
+        config.gameplay.server_pve = pve;
+    }
+    let profile = store.create(&name)?;
+    // Seed only the profile TOML. Default INI paths may point to another installation.
+    let path = std::path::PathBuf::from(&profile.config_path);
+    if let Err(err) = crate::config::ConfigPersister::save_toml(&config, &path).await {
+        store.delete(&profile.id)?;
+        return Err(err.to_string());
+    }
+    Ok(profile)
 }
 
 #[tauri::command]
@@ -57,4 +78,20 @@ pub fn delete_server_profile(app: tauri::AppHandle, id: String) -> Result<(), St
 pub fn server_profile_config_path(app: tauri::AppHandle, id: Option<String>) -> Result<String, String> {
     let s = store(&app)?;
     Ok(s.resolve_config_path(id.as_deref())?.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn set_profile_auto_start(app: tauri::AppHandle, id: String, enabled: bool) -> Result<(), String> {
+    store(&app)?.set_auto_start(&id, enabled)
+}
+
+#[tauri::command]
+pub fn take_startup_profiles(app: tauri::AppHandle) -> Result<Vec<ServerProfile>, String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static TAKEN: AtomicBool = AtomicBool::new(false);
+    let registry = store(&app)?;
+    if TAKEN.swap(true, Ordering::AcqRel) {
+        return Ok(Vec::new());
+    }
+    Ok(registry.list().into_iter().filter(|p| p.auto_start).collect())
 }

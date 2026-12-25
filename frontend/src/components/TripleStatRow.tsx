@@ -26,17 +26,17 @@ const TripleStatRow = React.memo(function TripleStatRow({
 
       <div className="flex gap-8 flex-1 justify-end">
         <div className="flex flex-col items-end">
-          <span className="text-ark-cyan/50 text-xs mb-1">Per Level</span>
+          <span className="text-ark-cyan/50 text-xs mb-1">Por nivel</span>
           <NumericInput value={perLevel} onChange={onPerLevelChange} step={0.01} />
         </div>
 
         <div className="flex flex-col items-end">
-          <span className="text-ark-cyan/50 text-xs mb-1">Add Per Level</span>
+          <span className="text-ark-cyan/50 text-xs mb-1">Adicional</span>
           <NumericInput value={addPerLevel} onChange={onAddPerLevelChange} step={0.01} />
         </div>
 
         <div className="flex flex-col items-end">
-          <span className="text-ark-cyan/50 text-xs mb-1">Affinity</span>
+          <span className="text-ark-cyan/50 text-xs mb-1">Afinidad</span>
           <NumericInput value={affinity} onChange={onAffinityChange} step={0.01} />
         </div>
       </div>

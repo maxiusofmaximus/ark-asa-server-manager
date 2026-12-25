@@ -3,16 +3,16 @@ import { useConfigStore } from '../stores/configStore'
 import type { ServerConfig } from '../types'
 
 export function useConfigUpdate<K extends keyof ServerConfig>(section: K) {
-  const { config, setConfig } = useConfigStore()
+  const update = useConfigStore(s => s.updateConfig)
 
   return useCallback(
     <F extends keyof ServerConfig[K]>(field: F, value: ServerConfig[K][F]) => {
+      const config = useConfigStore.getState().config
       if (!config) return
-      setConfig({
-        ...config,
+      update({
         [section]: { ...config[section], [field]: value },
       })
     },
-    [config, setConfig, section]
+    [update, section]
   )
 }

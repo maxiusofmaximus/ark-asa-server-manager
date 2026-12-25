@@ -1,3 +1,4 @@
+import OptionPages from './OptionPages'
 import { useState, useEffect } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import { Section, Field, Select, TextArea } from '../ui/OptionsUI'
@@ -33,8 +34,8 @@ const DEFAULT_TARGET: HostingTarget = {
 // the `LocalTargetClass` enum in the Rust Tauri command.
 const LOCAL_CLASS_OPTIONS: { value: string; label: string }[] = [
   { value: 'debian-pi5',   label: 'Raspberry Pi 5 — Debian Bookworm arm64' },
-  { value: 'debian-x86',   label: 'Debian 12 / 13 minimal — Intel NUC, x86 server' },
-  { value: 'ubuntu-x86',   label: 'Ubuntu Server 24.04 — Intel NUC, x86 server' },
+  { value: 'debian-x86',   label: 'Debian 12 / 13 minimal — Intel NUC, x86' },
+  { value: 'ubuntu-x86',   label: 'Ubuntu Server 24.04 — Intel NUC, x86' },
   { value: 'wsl2-debian',  label: 'Windows 10/11 + WSL2 Debian' },
   { value: 'wsl2-ubuntu',  label: 'Windows 10/11 + WSL2 Ubuntu' },
   { value: 'macos-arm',    label: 'Apple Silicon Mac — macOS 14+' },
@@ -150,207 +151,210 @@ export default function HostingTab() {
   const providerOptions = providers.map((p) => ({ value: p.key, label: p.label }))
 
   return (
-    <>
-      <Section title={tk('section_hosting_provider', 'Cloud provider')}>
-        <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
-          {tk('hosting_intro',
-            'Generate a cloud-init / startup script for the chosen VPS provider, then run it locally with `hcloud up`, `doctl`, `openTofu`, etc. The desktop app never asks for your cloud credentials.')}
-        </p>
-        <Select
-          label={tk('provider_label', 'Provider')}
-          value={target.provider}
-          onChange={(v) => setTarget({ ...target, provider: v })}
-          options={providerOptions}
-          placeholder="—"
-        />
-        <Field
-          label={tk('region_label', 'Region')}
-          value={target.region}
-          onChange={(v) => setTarget({ ...target, region: v })}
-          placeholder="fsn1 / nyc3 / eu-central-1 / …"
-        />
-        <Field
-          label={tk('ssh_user_label', 'SSH user')}
-          value={target.ssh_user}
-          onChange={(v) => setTarget({ ...target, ssh_user: v })}
-        />
-        <Field
-          label={tk('ssh_host_label', 'SSH host (optional)')}
-          value={target.ssh_host}
-          onChange={(v) => setTarget({ ...target, ssh_host: v })}
-          placeholder="empty for now; you fill in once the VPS is up"
-        />
-        <Field
-          label={tk('ssh_port_label', 'SSH port')}
-          value={String(target.ssh_port)}
-          onChange={(v) => setTarget({ ...target, ssh_port: Number(v) || 22 })}
-          type="number"
-        />
-        <Field
-          label={tk('ssh_key_label', 'SSH key path')}
-          value={target.ssh_key_path}
-          onChange={(v) => setTarget({ ...target, ssh_key_path: v })}
-        />
-        <Field
-          label={tk('disk_label', 'Disk GB')}
-          value={String(target.disk_gb)}
-          onChange={(v) => setTarget({ ...target, disk_gb: Number(v) || 50 })}
-          type="number"
-        />
-        <Field
-          label={tk('bundle_url_label', 'Backup bundle URL')}
-          value={bundleUrl}
-          onChange={setBundleUrl}
-          placeholder="https://…/arkasa-bundle.zip  (or any HTTPS file)"
-        />
-        <button
-          onClick={generate}
-          disabled={generating || !bundleUrl}
-          className="ark-action-btn px-4 py-2 text-xs tracking-widest disabled:opacity-40"
-        >
-          {generating
-            ? tk('generating', 'Generating…')
-            : tk('btn_generate_script', 'GENERATE SCRIPT')}
-        </button>
-      </Section>
-
-      {script && (
-        <Section title={tk('section_user_data', 'cloud-init / user-data')}>
+    <div className="hosting-columns">
+      <OptionPages>
+        <Section title={tk('section_hosting_provider', 'Cloud provider')}>
           <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
-            {tk('user_data_intro',
-              'Paste this into your VPS provider\'s "user data" / "cloud-init" field. Install SteamCMD, download ARK ASA, run as systemd service.')}
+            {tk('hosting_intro',
+              'Generate a cloud-init / startup script for the chosen VPS provider, then run it locally with `hcloud up`, `doctl`, `openTofu`, etc. The desktop app never asks for your cloud credentials.')}
           </p>
-          <TextArea
-            label={tk('script_label', 'Generated script')}
-            value={script}
-            onChange={() => { /* read-only */ }}
-            rows={10}
+          <Select
+            label={tk('provider_label', 'Provider')}
+            value={target.provider}
+            onChange={(v) => setTarget({ ...target, provider: v })}
+            options={providerOptions}
+            placeholder="—"
+          />
+          <Field
+            label={tk('region_label', 'Region')}
+            value={target.region}
+            onChange={(v) => setTarget({ ...target, region: v })}
+            placeholder="fsn1 / nyc3 / eu-central-1 / …"
+          />
+          <Field
+            label={tk('ssh_user_label', 'SSH user')}
+            value={target.ssh_user}
+            onChange={(v) => setTarget({ ...target, ssh_user: v })}
+          />
+          <Field
+            label={tk('ssh_host_label', 'SSH host (optional)')}
+            value={target.ssh_host}
+            onChange={(v) => setTarget({ ...target, ssh_host: v })}
+            placeholder={tk('host_blank','Optional until the server is ready')}
+          />
+          <Field
+            label={tk('ssh_port_label', 'SSH port')}
+            value={String(target.ssh_port)}
+            onChange={(v) => setTarget({ ...target, ssh_port: Number(v) || 22 })}
+            type="number"
+          />
+          <Field
+            label={tk('ssh_key_label', 'SSH key path')}
+            value={target.ssh_key_path}
+            onChange={(v) => setTarget({ ...target, ssh_key_path: v })}
+          />
+          <Field
+            label={tk('disk_label', 'Disk GB')}
+            value={String(target.disk_gb)}
+            onChange={(v) => setTarget({ ...target, disk_gb: Number(v) || 50 })}
+            type="number"
+          />
+          <Field
+            label={tk('bundle_url_label', 'Backup bundle URL')}
+            value={bundleUrl}
+            onChange={setBundleUrl}
+            placeholder="https://…/arkasa-bundle.zip"
           />
           <button
-            onClick={() => copyToClipboard(script)}
-            className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase"
+            onClick={generate}
+            disabled={generating || !bundleUrl}
+            className="ark-action-btn px-4 py-2 text-xs tracking-widest disabled:opacity-40"
           >
-            ⧉ {tk('btn_copy', 'Copy')}
+            {generating
+              ? tk('generating', 'Generating…')
+              : tk('btn_generate_script', 'GENERATE SCRIPT')}
           </button>
         </Section>
-      )}
 
-      {runCmd && (
-        <Section title={tk('section_run_script', 'One-click deploy')}>
+        {script && (
+          <Section title={tk('section_user_data', 'cloud-init / user-data')}>
+            <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
+              {tk('user_data_intro',
+                'Paste this into your VPS provider\'s "user data" / "cloud-init" field. Install SteamCMD, download ARK ASA, run as systemd service.')}
+            </p>
+            <TextArea
+              label={tk('script_label', 'Generated script')}
+              value={script}
+              onChange={() => { /* read-only */ }}
+              rows={10}
+            />
+            <button
+              onClick={() => copyToClipboard(script)}
+              className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase"
+            >
+              ⧉ {tk('btn_copy', 'Copy')}
+            </button>
+          </Section>
+        )}
+
+        {runCmd && (
+          <Section title={tk('section_run_script', 'One-click deploy')}>
+            <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
+              {tk('run_script_intro',
+                'Run this command in a Linux shell that has `hcloud`, `doctl`, `aws`, `az`, `gcloud` or `oci` CLI configured. The script creates the VPS, attaches cloud-init, and prints the public IP.')}
+            </p>
+            <TextArea
+              label={tk('run_script_label', 'Run command (bash one-liner)')}
+              value={runCmd}
+              onChange={() => { /* read-only */ }}
+              rows={4}
+            />
+            <button
+              onClick={() => copyToClipboard(runCmd)}
+              className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase"
+            >
+              ⧉ {tk('btn_copy', 'Copy')}
+            </button>
+          </Section>
+        )}
+      </OptionPages>
+      <OptionPages>
+        {/* ── Run on your own hardware (Pi / NUC / WSL2 / macOS) ────────────── */}
+        <Section title={tk('section_local_provision', 'Run on your own hardware')}>
           <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
-            {tk('run_script_intro',
-              'Run this command in a Linux shell that has `hcloud`, `doctl`, `aws`, `az`, `gcloud` or `oci` CLI configured. The script creates the VPS, attaches cloud-init, and prints the public IP.')}
+            {tk('local_provision_intro',
+              'Pick your hardware class, paste the same backup bundle URL you would for a cloud VPS, and click GENERATE PLAN. The app produces a platform-tailored bash, an inline one-liner, and a stage-by-stage checklist.')}
           </p>
-          <TextArea
-            label={tk('run_script_label', 'Run command (bash one-liner)')}
-            value={runCmd}
-            onChange={() => { /* read-only */ }}
-            rows={4}
+          <Select
+            label={tk('local_class_label', 'Hardware / OS')}
+            value={localClass}
+            onChange={setLocalClass}
+            options={LOCAL_CLASS_OPTIONS}
+            placeholder="—"
+          />
+          <Field
+            label={tk('local_ssh_user_label', 'Local user (for plan tracking)')}
+            value={localUser}
+            onChange={setLocalUser}
+            placeholder="arkasa / ubuntu / $USER"
+          />
+          <Field
+            label={tk('local_ssh_host_label', 'Local host (informational)')}
+            value={localHost}
+            onChange={setLocalHost}
+            placeholder="127.0.0.1 / pi5.lan / mac.local"
+          />
+          <Field
+            label={tk('disk_label', 'Disk GB')}
+            value={String(localDiskGb)}
+            onChange={(v) => setLocalDiskGb(Number(v) || 64)}
+            type="number"
           />
           <button
-            onClick={() => copyToClipboard(runCmd)}
-            className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase"
+            onClick={generateLocal}
+            disabled={localBusy || !bundleUrl}
+            className="ark-action-btn px-4 py-2 text-xs tracking-widest disabled:opacity-40"
+            style={{ borderColor: 'rgba(0, 200, 255, 0.4)' }}
           >
-            ⧉ {tk('btn_copy', 'Copy')}
+            {localBusy ? tk('generating', 'Generating…') : tk('btn_generate_local_plan', 'GENERATE LOCAL PLAN')}
           </button>
+          {localErr && <p className="text-red-400 text-xs">⚠ {localErr}</p>}
         </Section>
-      )}
 
-      {/* ── Run on your own hardware (Pi / NUC / WSL2 / macOS) ────────────── */}
-      <Section title={tk('section_local_provision', 'Run on your own hardware')}>
-        <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
-          {tk('local_provision_intro',
-            'Pick your hardware class, paste the same backup bundle URL you would for a cloud VPS, and click GENERATE PLAN. The app produces a platform-tailored bash, an inline one-liner, and a stage-by-stage checklist.')}
-        </p>
-        <Select
-          label={tk('local_class_label', 'Hardware / OS')}
-          value={localClass}
-          onChange={setLocalClass}
-          options={LOCAL_CLASS_OPTIONS}
-          placeholder="—"
-        />
-        <Field
-          label={tk('local_ssh_user_label', 'Local user (for plan tracking)')}
-          value={localUser}
-          onChange={setLocalUser}
-          placeholder="arkasa / ubuntu / $USER"
-        />
-        <Field
-          label={tk('local_ssh_host_label', 'Local host (informational)')}
-          value={localHost}
-          onChange={setLocalHost}
-          placeholder="127.0.0.1 / pi5.lan / mac.local"
-        />
-        <Field
-          label={tk('disk_label', 'Disk GB')}
-          value={String(localDiskGb)}
-          onChange={(v) => setLocalDiskGb(Number(v) || 64)}
-          type="number"
-        />
-        <button
-          onClick={generateLocal}
-          disabled={localBusy || !bundleUrl}
-          className="ark-action-btn px-4 py-2 text-xs tracking-widest disabled:opacity-40"
-          style={{ borderColor: 'rgba(0, 200, 255, 0.4)' }}
-        >
-          {localBusy ? tk('generating', 'Generating…') : tk('btn_generate_local_plan', 'GENERATE LOCAL PLAN')}
-        </button>
-        {localErr && <p className="text-red-400 text-xs">⚠ {localErr}</p>}
-      </Section>
-
-      {localPlan && (
-        <Section title={localPlan.class_label}>
-          <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
-            {tk('local_plan_intro',
-              'Save this bash as run.sh on the target hardware, then run it as the user specified below. The checklist under the script shows what success looks like at each stage.')}
-          </p>
-          <ul className="list-disc pl-5 text-ark-cyan/55 text-[11px] space-y-1 mt-1 mb-3">
-            {localPlan.notes.map((n, i) => <li key={i}>{n}</li>)}
-          </ul>
-          <TextArea
-            label={tk('local_inline_label', 'Inline one-liner (operator-friendly)')}
-            value={localPlan.inline_command}
-            onChange={() => { /* read-only */ }}
-            rows={3}
-          />
-          <button
-            onClick={() => copyToClipboard(localPlan.inline_command)}
-            className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase mb-3"
-          >
-            ⧉ {tk('btn_copy', 'Copy')}
-          </button>
-          <TextArea
-            label={tk('local_script_label', 'Bundled bash script (prefer this; the inline command is a shortcut)')}
-            value={localPlan.bundled_script}
-            onChange={() => { /* read-only */ }}
-            rows={12}
-          />
-          <button
-            onClick={() => copyToClipboard(localPlan.bundled_script)}
-            className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase mb-3"
-          >
-            ⧉ {tk('btn_copy', 'Copy')}
-          </button>
-          <details className="mt-2">
-            <summary className="cursor-pointer text-ark-cyan/70 text-[11px] uppercase tracking-widest">
-              📋 Stage-by-stage checklist ({localPlan.stages.length})
-            </summary>
-            <ol className="list-decimal pl-6 text-[11px] text-ark-cyan/60 mt-3 space-y-2">
-              {localPlan.stages.map((s, i) => (
-                <li key={i}>
-                  <span className="font-mono text-ark-accent">{s.stage}</span>
-                  <pre className="mt-1 text-[10px] bg-black/40 border border-ark-cyan/5 rounded p-2 font-mono whitespace-pre-wrap leading-tight text-ark-cyan/55">
-{s.command_hint}
-                  </pre>
-                  <p className="text-ark-cyan/45 text-[10px] mt-1 italic">
-                    Expecting: {s.expecting}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </details>
-        </Section>
-      )}
-    </>
+        {localPlan && (
+          <Section title={localPlan.class_label}>
+            <p className="text-ark-cyan/40 text-[10px] leading-relaxed">
+              {tk('local_plan_intro',
+                'Save this bash as run.sh on the target hardware, then run it as the user specified below. The checklist under the script shows what success looks like at each stage.')}
+            </p>
+            <ul className="list-disc pl-5 text-ark-cyan/55 text-[11px] space-y-1 mt-1 mb-3">
+              {localPlan.notes.map((n, i) => <li key={i}>{n}</li>)}
+            </ul>
+            <TextArea
+              label={tk('local_inline_label', 'Inline one-liner (operator-friendly)')}
+              value={localPlan.inline_command}
+              onChange={() => { /* read-only */ }}
+              rows={3}
+            />
+            <button
+              onClick={() => copyToClipboard(localPlan.inline_command)}
+              className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase mb-3"
+            >
+              ⧉ {tk('btn_copy', 'Copy')}
+            </button>
+            <TextArea
+              label={tk('local_script_label', 'Bundled bash script (prefer this; the inline command is a shortcut)')}
+              value={localPlan.bundled_script}
+              onChange={() => { /* read-only */ }}
+              rows={12}
+            />
+            <button
+              onClick={() => copyToClipboard(localPlan.bundled_script)}
+              className="text-ark-cyan/70 hover:text-ark-cyan text-[10px] tracking-widest uppercase mb-3"
+            >
+              ⧉ {tk('btn_copy', 'Copy')}
+            </button>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-ark-cyan/70 text-[11px] uppercase tracking-widest">
+                📋 Stage-by-stage checklist ({localPlan.stages.length})
+              </summary>
+              <ol className="list-decimal pl-6 text-[11px] text-ark-cyan/60 mt-3 space-y-2">
+                {localPlan.stages.map((s, i) => (
+                  <li key={i}>
+                    <span className="font-mono text-ark-accent">{s.stage}</span>
+                    <pre className="mt-1 text-[10px] bg-black/40 border border-ark-cyan/5 rounded p-2 font-mono whitespace-pre-wrap leading-tight text-ark-cyan/55">
+  {s.command_hint}
+                    </pre>
+                    <p className="text-ark-cyan/45 text-[10px] mt-1 italic">
+                      Expecting: {s.expecting}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </Section>
+        )}
+      </OptionPages>
+    </div>
   )
 }

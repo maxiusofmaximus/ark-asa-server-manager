@@ -1,13 +1,13 @@
 # GitHub Pages Jekyll Configuration
-# For ARK ASA Configuration Manager Documentation
+# For ARK ASA Server Manager Documentation
 
-title: "ARK ASA Configuration Manager"
+title: "ARK ASA Server Manager"
 tagline: "Professional Server Configuration UI for ARK: Survival Ascended"
 description: "Complete documentation for setting up, configuring, and managing your own ARK Survival Ascended dedicated server."
 
 # Site URL
-url: "https://maxiusofmaximus.github.io/ArkASA-Servidor-Dedicado"
-baseurl: "/ArkASA-Servidor-Dedicado"
+url: "https://maxiusofmaximus.github.io/ark-asa-server-manager"
+baseurl: "/ark-asa-server-manager"
 
 # GitHub Pages settings
 remote_theme: pages-themes/minimal@v0.2.0
@@ -38,8 +38,8 @@ titles_from_headings:
 github:
   owner_name: maxiusofmaximus
   owner_url: https://github.com/maxiusofmaximus
-  repository_url: https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado
-  issue_url: https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/issues
+  repository_url: https://github.com/maxiusofmaximus/ark-asa-server-manager
+  issue_url: https://github.com/maxiusofmaximus/ark-asa-server-manager/issues
 
 # Exclude from site
 exclude:

@@ -7,7 +7,7 @@ desktop UI, the loopback HTTP API and the chat bots use.
 
 ## What it is
 
-A standalone console front-end for the ARK ASA Configuration Manager. It does
+A standalone console front-end for the ARK ASA Server Manager. It does
 **not** need the desktop app to be running and it makes no network round-trip:
 it loads `server-config.toml` from disk and calls `integrations::dispatch`
 directly — the single source of truth for every command in the product.

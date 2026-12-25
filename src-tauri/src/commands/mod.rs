@@ -1,4 +1,5 @@
 pub mod app;
+pub mod startup;
 pub mod config;
 pub mod integrations;
 pub mod mods;

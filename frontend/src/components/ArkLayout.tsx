@@ -6,9 +6,11 @@ import ArkMenuScene from './ArkMenuScene'
 
 interface ArkLayoutProps {
   children: React.ReactNode
+  directory?: boolean
+  pauseScene?: boolean
 }
 
-export default function ArkLayout({ children }: ArkLayoutProps) {
+export default function ArkLayout({ children, directory, pauseScene }: ArkLayoutProps) {
   const config = useConfigStore(useShallow((s: ConfigStore) => s.config))
   const serverNameVisible = useUiStore((s) => s.serverNameVisible)
   const serverName = config?.identification?.session_name || 'ARK SERVER'
@@ -45,7 +47,7 @@ export default function ArkLayout({ children }: ArkLayoutProps) {
   return (
     <div className="min-h-screen relative bg-ark-dark">
       <div className="fixed inset-0 z-0 ark-bg" aria-hidden="true">
-        <ArkMenuScene fallbackImage="/assets/ark-background.png" />
+        <ArkMenuScene paused={pauseScene} fallbackImage="/assets/ark-orbital-poster.png" />
         <div className="ark-bg-vignette" />
         <div className="ark-bg-grain" />
       </div>
@@ -57,8 +59,8 @@ export default function ArkLayout({ children }: ArkLayoutProps) {
         <img
           src="/assets/ark-logo.png"
           alt="ARK Survival Ascended"
-          className="w-28 h-auto drop-shadow-2xl"
-          style={{ filter: 'drop-shadow(0 0 16px rgba(0,212,255,1)) drop-shadow(0 0 32px rgba(157,78,221,0.7))' }}
+          className="h-auto drop-shadow-2xl"
+          style={{ width: directory ? 'clamp(70px, 10vh, 106px)' : '68px', filter: 'drop-shadow(0 0 16px rgba(0,212,255,1)) drop-shadow(0 0 32px rgba(157,78,221,0.7))' }}
         />
       </div>
 
@@ -66,9 +68,9 @@ export default function ArkLayout({ children }: ArkLayoutProps) {
       <div className="fixed top-0 left-0 right-0 z-30 flex items-center px-5 py-1 pointer-events-none">
         <span
           className="text-ark-cyan/80 text-xs font-bold tracking-widest uppercase italic pointer-events-auto select-none"
-          style={{ fontStyle: 'italic', letterSpacing: '0.12em', filter: serverNameVisible ? 'none' : 'blur(6px)' }}
+          style={{ fontStyle: 'italic', letterSpacing: '0.12em', filter: directory || serverNameVisible ? 'none' : 'blur(6px)' }}
         >
-          {serverName}
+          {directory ? 'Servidores dedicados' : serverNameVisible ? serverName : ''}
         </span>
       </div>
 
@@ -81,11 +83,11 @@ export default function ArkLayout({ children }: ArkLayoutProps) {
         title={musicEnabled ? 'Desactivar música del menú' : 'Activar música del menú'}
       >
         <span className="ark-audio-toggle-icon" aria-hidden="true">{musicEnabled ? '♫' : '♪̸'}</span>
-        {musicEnabled ? 'MUSIC ON' : 'MUSIC OFF'}
+        {musicEnabled ? 'MÚSICA SÍ' : 'MÚSICA NO'}
       </button>
 
       {/* Content — pt-8 to clear header strip; pb-16 for ActionBar */}
-      <div className="relative z-10 pt-8">{children}</div>
+      <div className="relative z-10 pt-8 ark-content">{children}</div>
     </div>
   )
 }

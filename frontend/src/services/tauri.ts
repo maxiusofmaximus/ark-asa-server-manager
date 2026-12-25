@@ -59,8 +59,14 @@ export async function initializeTauri() {
 function createMockInvoke() {
   logger.info('Setting up mock Tauri invoke for development')
 
+  const projects = [
+    { id: '988797', name: 'Ark Omega Ascended', slug: 'ark-omega-ascended' },
+    { id: '947033', name: 'Awesome Spyglass!', slug: 'awesomespyglass' },
+    { id: '929420', name: 'Super Spyglass Plus', slug: 'super-spyglass-plus' },
+    { id: '955131', name: 'Polymer Converter (Cross-Platform)', slug: 'polymer-converter' },
+  ].map(m => ({ ...m, live: true, categories: [], summary: '', logo_url: null, download_count: 0 }))
   return async (command: string, args?: any) => {
-    logger.debug(`Mock invoke called: ${command}`, args)
+    logger.debug(`Mock invoke called: ${command}`)
 
     // Mock responses for development
     const mocks: Record<string, any> = {
@@ -336,6 +342,7 @@ function createMockInvoke() {
       },
       get_server_logs: ['[INFO] Mock server started', '[WARN] Mock warning'],
       get_server_metrics: { cpu: 5, memory: 256, fps: 60 },
+      check_internet: true,
       start_ping: null,
       stop_ping: null,
       // ── Version sync (mock) ──────────────────────────────────────────────
@@ -349,6 +356,10 @@ function createMockInvoke() {
       detect_ips: { public_ip: '181.237.12.34', tailscale_ip: '100.71.59.101', local_ip: '192.168.1.100' },
       open_external_url: null,
       set_minimize_to_tray: null,
+      windows_startup: ({ enabled }: { enabled: boolean | null }) => {
+        if (typeof enabled === 'boolean') localStorage.setItem('asa-preview-startup', String(enabled))
+        return localStorage.getItem('asa-preview-startup') !== 'false'
+      },
       quit_app: null,
       enable_on_demand: null,
       disable_on_demand: null,
@@ -358,67 +369,101 @@ function createMockInvoke() {
       get_curseforge_api_key: '',
       set_curseforge_api_key: null,
       clear_mods_cache: null,
-      get_curseforge_mod_by_id: (args: any) => {
-        const id = args?.modId ?? ''
-        const known: Record<string, any> = {
-          '955131': { id: '955131', name: 'ARK Omega', summary: '...', download_count: 6500000, categories: ['Creatures'], logo_url: null, slug: 'ark-omega' },
-          '895711': { id: '895711', name: 'Awesome SpyGlass!', summary: '...', download_count: 4100000, categories: ['Utility & QoL'], logo_url: null, slug: 'awesome-spyglass' },
-          '928988': { id: '928988', name: 'Structures Plus (S+)', summary: '...', download_count: 4800000, categories: ['Building'], logo_url: null, slug: 'structures-plus' },
-        }
-        return known[id] ?? null
-      },
+      check_mods_available: () => [],
+      sync_managed_mods: () => 'Vista previa · Sin descargas ni instalación.',
+      inspect_local_mods: () => 'Vista previa · El análisis requiere la aplicación de Windows.',
+      get_curseforge_mod_by_id: (args: any) => projects.find(m => m.id === args?.modId) ?? null,
       fetch_curseforge_mods: (args: any) => {
         const q = (args?.searchFilter ?? '').toLowerCase()
-        const all = [
-          { id: '955131', name: 'ARK Omega', summary: 'Adds Omega mutations, skill trees, random drops and huge progression overhaul', download_count: 6500000, categories: ['Creatures'], logo_url: null, slug: 'ark-omega' },
-          { id: '958001', name: 'Primal Fear', summary: 'New tiers of dinos (Alpha, Apex, Fabled, Primal) with unique abilities', download_count: 5200000, categories: ['Creatures'], logo_url: null, slug: 'primal-fear' },
-          { id: '928988', name: 'Structures Plus (S+)', summary: 'Advanced building with pull, auto-demolish, multi-snap and 300+ new structures', download_count: 4800000, categories: ['Building & Structures'], logo_url: null, slug: 'structures-plus' },
-          { id: '895711', name: 'Awesome SpyGlass!', summary: 'Enhanced spyglass showing creature wild stats, tame effectiveness and more', download_count: 4100000, categories: ['Utility & QoL'], logo_url: null, slug: 'awesome-spyglass' },
-          { id: '922975', name: 'Dino Storage v2', summary: 'Store dinos inside Soul Traps to reduce server load and simplify management', download_count: 3900000, categories: ['Dino Management'], logo_url: null, slug: 'dino-storage-v2' },
-          { id: '932756', name: 'Classic Flyers', summary: 'Restores old flyer behaviour — speed leveling and stat gains as in Legacy ARK', download_count: 3700000, categories: ['Gameplay'], logo_url: null, slug: 'classic-flyers' },
-          { id: '929801', name: 'HG Stacking Mod 10000-90', summary: 'Stack sizes up to 10 000 for resources, ammo and consumables', download_count: 3200000, categories: ['Utility & QoL'], logo_url: null, slug: 'hg-stacking-mod' },
-          { id: '930490', name: 'Upgrade Station', summary: 'Upgrade the quality of your gear from Primitive to Ascendant', download_count: 2900000, categories: ['Utility & QoL'], logo_url: null, slug: 'upgrade-station' },
-          { id: '947033', name: 'Automated Ark', summary: 'Automates feeding, crafting and transferring across dedicated storage', download_count: 2600000, categories: ['Utility & QoL'], logo_url: null, slug: 'automated-ark' },
-          { id: '930494', name: 'Dino Finder', summary: 'Locate all your dinos on the map with a tracking device', download_count: 2100000, categories: ['Dino Management'], logo_url: null, slug: 'dino-finder' },
-        ]
-        const mods = q ? all.filter(m => m.name.toLowerCase().includes(q) || m.summary.toLowerCase().includes(q)) : all
-        return { mods, total_count: q ? mods.length : 2500, from_cache: false }
+        const mods = projects.filter(m => args?.slug ? m.slug === args.slug : m.id === q || m.name.toLowerCase().includes(q))
+        return { mods: mods.map(m => ({ ...m, live: true })), total_count: mods.length }
       },
     }
 
-    // Alias so load_config_or_default returns the same shape as get_default_config
-    mocks['load_config_or_default'] = mocks['get_default_config']
-
-    // ── Multi-server profile registry (dev mocks) ────────────────────────────
-    mocks['list_server_profiles'] = () => ([
-      { id: 'default', name: 'Servidor principal', config_path: '/dev/null/server-config.toml', created_at_unix: 0 },
-    ])
-    mocks['active_server_profile'] = () => 'default'
-    mocks['set_active_server_profile'] = () => null
-    mocks['rename_server_profile'] = () => null
-    mocks['delete_server_profile'] = () => null
-    mocks['create_server_profile'] = (args: any) => ({
-      id: 'dev', name: args?.name ?? 'Nuevo servidor',
-      config_path: '/dev/null/server-config.toml', created_at_unix: 0,
-    })
-    mocks['server_profile_config_path'] = () => '/dev/null/server-config.toml'
-    mocks['load_config_for_profile'] = mocks['get_default_config']
-    mocks['save_config_for_profile'] = () => null
+    // Keep the browser preview isolated from the native registry.
+    const key = 'ark-preview-profiles'
+    const registry = JSON.parse(localStorage.getItem(key) || 'null') ?? {
+      active: 'default', configs: {},
+      profiles: [{ id: 'default', name: 'Servidor principal', config_path: '', created_at_unix: 0 }],
+    }
+    const persist = () => { localStorage.setItem(key, JSON.stringify(registry)); return null }
+    mocks.list_server_profiles = () => registry.profiles
+    mocks.take_startup_profiles = () => registry.profiles.filter((p: { auto_start?: boolean }) => p.auto_start)
+    mocks.set_profile_auto_start = ({ id, enabled }: { id: string, enabled: boolean }) => {
+      registry.profiles.find((p: { id: string }) => p.id === id).auto_start = enabled
+      return persist()
+    }
+    mocks.active_server_profile = () => registry.active
+    mocks.set_active_server_profile = ({ id }: { id: string }) => {
+      registry.active = id
+      return persist()
+    }
+    mocks.create_server_profile = ({ name, maps, pve }: { name: string, maps: string[], pve: boolean }) => {
+      const profile = { id: crypto.randomUUID(), name, config_path: '', created_at_unix: Date.now() / 1000 }
+      const config = structuredClone(mocks.get_default_config)
+      config.identification.session_name = name
+      config.cluster_maps = maps
+      config.gameplay.server_pve = pve
+      registry.configs[profile.id] = config
+      registry.profiles.push(profile)
+      persist()
+      return profile
+    }
+    mocks.rename_server_profile = ({ id, name }: { id: string, name: string }) => {
+      registry.profiles.find((p: { id: string }) => p.id === id).name = name
+      return persist()
+    }
+    mocks.delete_server_profile = ({ id }: { id: string }) => {
+      registry.profiles = registry.profiles.filter((p: { id: string }) => p.id !== id)
+      delete registry.configs[id]
+      return persist()
+    }
+    mocks.server_profile_config_path = () => '/dev/null/server-config.toml'
+    mocks.load_config_or_default = mocks.load_config_for_profile =
+      ({ id = registry.active } = {}) => registry.configs[id] ?? mocks.get_default_config
+    mocks.save_config = mocks.save_config_for_profile =
+      ({ id = registry.active, config }: { id?: string, config: unknown }) => {
+        registry.configs[id] = config
+        return persist()
+      }
 
     // ── Analytics (dev mocks) ────────────────────────────────────────────────
     mocks['get_server_metrics'] = () => ({
-      running: false, process_id: null, image_name: 'ArkAscendedServer.exe',
+      running: running.length > 0, process_id: null, image_name: 'ArkAscendedServer.exe',
       memory_mb: null, fps: null, udp_conns: null,
       session_name: 'ARK Server', max_players: 70, mods_count: 0, maps_total: 1,
       game_port: 7777, query_port: 27015, rcon_port: 27020,
       server_platform: 'ALL', server_dir: 'C:\\ASA\\server',
       timestamp_ms: Date.now(),
     })
-    mocks['get_cluster_instance_status'] = () => ([
-      { map_index: 0, map_id: 'TheIsland_WP', map_label: 'TheIsland', running: false },
-    ])
+    // Browser preview simulates instance state without starting any processes.
+    const running: string[] = registry.running?.[registry.active] ?? []
+    mocks.get_cluster_instance_status = ({ config }: { config: { cluster_maps: string[], identification: {session_name: string} } }) => {
+      const id = Object.keys(registry.configs).find(key =>
+        registry.configs[key].identification.session_name === config.identification.session_name) ?? 'default'
+      const instances: string[] = registry.running?.[id] ?? []
+      return config.cluster_maps.map((map_id, map_index) => ({
+        map_index, map_id, map_label: map_id.replace('_WP', ''), running: instances.includes(map_id),
+      }))
+    }
+    for (const cmd of ['start_server', 'start_server_instance', 'stop_server', 'stop_server_instance']) {
+      mocks[cmd] = ({ config, mapIndex }: { config: { cluster_maps: string[], identification: {session_name: string} }, mapIndex?: number }) => {
+        const targets = mapIndex === undefined ? config.cluster_maps : [config.cluster_maps[mapIndex]]
+        registry.running ??= {}
+        const id = Object.keys(registry.configs).find(key =>
+          registry.configs[key].identification.session_name === config.identification.session_name) ?? registry.active
+        const running: string[] = registry.running[id] ?? []
+        registry.running[id] = cmd.startsWith('start')
+          ? [...new Set([...running, ...targets])] : running.filter(m => !targets.includes(m))
+        return persist()
+      }
+    }
 
     // ── Database adapter (P5 dev mocks) ──────────────────────────────────────
+    mocks.list_hosting_providers = () => [{key:'selfhosted', label:'Equipo propio'}]
+    mocks.list_plugin_catalog = () => []
+    mocks.list_connection_plugins = () => []
+    mocks.list_model_plugins = () => []
     mocks['list_database_backends'] = () => ([
       { key: 'sqlite', label: 'SQLite (local)', local: true, implemented: true, note: 'Default · zero-config · local file, no network' },
     ])
@@ -461,7 +506,7 @@ function createMockInvoke() {
     // Support function mocks (for commands that vary by args)
     const response = typeof raw === 'function' ? raw(args) : raw
     if (response !== undefined) {
-      logger.info(`Mock response for ${command}`, response)
+      logger.info(`Mock response for ${command}`)
       return response
     }
 
@@ -485,11 +530,11 @@ export async function invoke<T = any>(command: string, args?: any): Promise<T> {
     throw new Error('Tauri not initialized. Call initializeTauri() first.')
   }
 
-  logger.debug(`Invoking command: ${command}`, args)
+  logger.debug(`Invoking command: ${command}`)
 
   try {
     const result = await invokeFunction(command, args)
-    logger.info(`Command ${command} succeeded`, result)
+    logger.info(`Command ${command} succeeded`)
     return result
   } catch (error) {
     logger.error(`Command ${command} failed`, error)

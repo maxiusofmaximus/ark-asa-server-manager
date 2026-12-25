@@ -1,4 +1,4 @@
-//! `ark-config` — standalone operator CLI for the ARK ASA Configuration Manager.
+//! `ark-config` — standalone operator CLI for the ARK ASA Server Manager.
 //!
 //! It reuses the exact same dispatch layer (`integrations::dispatch`) that the
 //! desktop UI, the loopback HTTP API and the chat-bot adapters already share,
@@ -101,7 +101,7 @@ fn default_config_path() -> PathBuf {
 
 fn usage() -> &'static str {
     concat!(
-        "ark-config ", env!("CARGO_PKG_VERSION"), " — ARK ASA Configuration Manager CLI\n\n",
+        "ark-config ", env!("CARGO_PKG_VERSION"), " — ARK ASA Server Manager CLI\n\n",
         "USAGE:\n",
         "  ark-config [--config <path>] <command> [options]\n\n",
         "COMMANDS:\n",

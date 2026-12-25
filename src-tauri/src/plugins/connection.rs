@@ -120,7 +120,7 @@ pub const CATALOG: &[ConnectionPluginView] = &[
         free_tier: false,
         requires_cli: &[],
         requires_credentials: false,
-        docs_url: "https://github.com/maxiusofmaximus/ArkASA-Servidor-Dedicado/blob/main/docs/HOSTING_SELFHOSTED.md",
+        docs_url: "https://github.com/maxiusofmaximus/ark-asa-server-manager/blob/main/docs/HOSTING_SELFHOSTED.md",
     },
     ConnectionPluginView {
         id: "aws_ec2", label: "AWS EC2 (t4g.medium)",

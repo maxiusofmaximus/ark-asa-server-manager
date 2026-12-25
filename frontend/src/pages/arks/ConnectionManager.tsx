@@ -1,3 +1,4 @@
+import { usePage, useViewportHeight } from '../../components/Pager'
 import { useState, useCallback, useMemo } from 'react'
 import { invoke } from '../../services/tauri'
 import { useConfigStore, type ConfigStore } from '../../stores/configStore'
@@ -55,9 +56,12 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
     () => config.network.connection_entries ?? [],
     [config.network.connection_entries],
   )
+  const size = useViewportHeight() < 680 ? 2 : 4
+  const page = usePage(entries.length, size)
+  const [vpn, setVpn] = useState(false)
   const ip = primaryIp(entries)
   const { tk } = useI18n()
-  const setConfig = useConfigStore(useShallow((s: ConfigStore) => s.setConfig))
+  const setConfig = useConfigStore(useShallow((s: ConfigStore) => s.updateConfig))
 
   const [detecting, setDetecting] = useState(false)
   const [detectMsg, setDetectMsg] = useState<string | null>(null)
@@ -81,7 +85,7 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
   const updateEntries = useCallback(
     (next: ConnectionEntry[]) => {
       if (!config) return
-      setConfig({ ...config, network: { ...config.network, connection_entries: next } })
+      setConfig({ network: { ...config.network, connection_entries: next } })
     },
     [config, setConfig]
   )
@@ -114,6 +118,7 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
       tunnel_port: null,
     }
     updateEntries([...entries, entry])
+    page.go(Math.floor(entries.length / size))
     setEditingId(id)
     setEditField('address')
     setEditValue('')
@@ -221,7 +226,7 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
             {detecting ? '⏳' : `🔍 ${tk('detect', 'Detect')}`}
           </button>
           <button
-            onClick={addEntry}
+            onClick={() => { setVpn(false); addEntry() }}
             className="flex-shrink-0 ark-action-btn text-[10px] px-2.5 py-0.5"
           >
             {tk('add_connection', '+ Add')}
@@ -238,7 +243,7 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
       </div>
 
       {/* IP info panel */}
-      {showIpInfo && (
+      {showIpInfo && !vpn && (
         <div
           className="rounded-md p-3 space-y-1.5 text-xs"
           style={{ background: 'rgba(0,200,255,0.04)', border: '1px solid rgba(0,200,255,0.15)' }}
@@ -246,7 +251,7 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
           {entries.length === 0 ? (
             <p style={{ color: 'rgba(255,255,255,0.3)' }}>{tk('no_ip_info', 'No connections configured. Use Detect or + Add.')}</p>
           ) : (
-            entries.map((entry) => {
+            entries.slice(page.start, page.end).map((entry) => {
               const typeInfo = CONN_TYPES.find((t) => t.value === entry.conn_type)
               return (
                 <div key={entry.id} className="flex items-center gap-2">
@@ -280,9 +285,13 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
         </p>
       )}
 
-      <TailscalePanel onIpDetected={upsertTailscaleEntry} />
+      <button className="text-ark-cyan text-xs" onClick={() => setVpn(!vpn)}>
+        {vpn ? '‹ Volver a las conexiones' : 'Configurar Tailscale ›'}
+      </button>
+      {vpn && <TailscalePanel onIpDetected={upsertTailscaleEntry} />}
+      {!vpn && <>
 
-      {/* Connection entries list */}
+      {page.pager}
       {entries.length === 0 ? (
         <p className="text-ark-cyan/25 text-xs py-2 text-center">
           {tk('no_connections', 'No connections — add one with the + button or detect IPs')}
@@ -477,6 +486,7 @@ export default function ConnectionManager({ config }: ConnectionManagerProps) {
       <p className="text-ark-cyan/25 text-[10px]">
         {tk('footer_connections_hint', '★ = primary (used for -ip= flag) · Click type/label/address to edit')}
       </p>
+      </>}
     </div>
   )
 }

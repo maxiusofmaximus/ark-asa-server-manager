@@ -31,7 +31,7 @@ const ActionBtn = ({ onClick, active, activeColor, children, title }: {
   <button
     onClick={onClick}
     className="text-[10px] w-5 text-center py-0.5 rounded transition-colors"
-    style={{ color: active ? activeColor : 'rgba(255,255,255,0.15)' }}
+    style={{ color: active ? activeColor : 'rgba(165,222,240,0.75)' }}
     title={title}
   >
     {children}
@@ -60,7 +60,9 @@ const SettingRow = React.memo(function SettingRow({
   const isServerName = label === 'Server Name'
 
   useEffect(() => {
-    if (isServerName) setServerNameVisible(visible)
+    if (!isServerName) return
+    setServerNameVisible(visible)
+    return () => setServerNameVisible(false)
   }, [visible, isServerName, setServerNameVisible])
 
   const handleCopy = async (text: string) => {
@@ -92,7 +94,7 @@ const SettingRow = React.memo(function SettingRow({
 
   return (
     <div
-      data-testid={testId}
+      data-testid={testId} data-setting={label}
       className="flex items-center justify-between py-2 px-4 border-b border-ark-cyan/10 hover:bg-ark-secondary/20 transition"
     >
       {description ? (
@@ -127,6 +129,7 @@ const SettingRow = React.memo(function SettingRow({
         {type === 'text' && typeof value === 'string' && (
           <input
             type="text"
+            aria-label={translatedLabel}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
@@ -137,6 +140,7 @@ const SettingRow = React.memo(function SettingRow({
         {type === 'secret' && typeof value === 'string' && (
           <input
             type={visible ? 'text' : 'password'}
+            aria-label={translatedLabel}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
@@ -147,6 +151,7 @@ const SettingRow = React.memo(function SettingRow({
         {type === 'copyable' && typeof value === 'string' && (
           <input
             type={visible ? 'text' : 'password'}
+            aria-label={translatedLabel}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
