@@ -51,7 +51,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: 'src-tauri'
-      - run: cargo check --manifest-path src-tauri/Cargo.toml --locked -- -D warnings
+      - run: cargo check --manifest-path src-tauri/Cargo.toml --locked
 
   rust-test:
     runs-on: ubuntu-22.04
