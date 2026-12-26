@@ -38,7 +38,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
       # The app is Windows-only; Tauri needs the frontend folder to exist to compile.
       - run: mkdir -p frontend/dist
         shell: bash
@@ -52,7 +52,7 @@ jobs:
     needs: rust-check
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
       # The app is Windows-only; Tauri needs the frontend folder to exist to compile.
       - run: mkdir -p frontend/dist
         shell: bash
