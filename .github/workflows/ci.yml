@@ -59,7 +59,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: '.'
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked -- --test-threads=1
 
   build-frontend:
     runs-on: ubuntu-22.04
